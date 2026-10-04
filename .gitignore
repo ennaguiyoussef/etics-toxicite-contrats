@@ -1,1 +1,11 @@
 .env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+data/raw/pdf/*
+data/staging/text/*
+data/chroma/
+!data/**/.gitkeep
+node_modules/
+docs/*
