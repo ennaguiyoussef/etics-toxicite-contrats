@@ -1,0 +1,20 @@
+# Oracle Database Free pour le developpement local.
+# Demarrage : docker compose up -d   (attendre le statut "healthy")
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    ports:
+      - "1521:1521"
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_SYS_PASSWORD:-ChangeMe_123}
+      APP_USER: ${ORACLE_USER:-etics}
+      APP_USER_PASSWORD: ${ORACLE_PASSWORD:-ChangeMe_123}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+volumes:
+  oracle-data:
