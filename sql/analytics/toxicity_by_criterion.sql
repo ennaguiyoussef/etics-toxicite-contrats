@@ -1,0 +1,8 @@
+-- Nombre de OUI par critère T01 à T06.
+--
+-- Responsable : Youssef · Tâche 7 (board Trello)
+--
+-- À écrire :
+-- - Jointure EVALUER + CRITERE sur les dernières analyses
+--
+-- Fichier squelette : rien n'est encore implémenté ici.

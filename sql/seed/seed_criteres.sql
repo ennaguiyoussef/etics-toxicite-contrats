@@ -1,0 +1,8 @@
+-- Les 6 critères T01 à T06 (chargés à chaque init_db).
+--
+-- Responsable : Youssef · Tâche 3 (board Trello)
+--
+-- À écrire :
+-- - Guide de setup, étape 6.2
+--
+-- Fichier squelette : rien n'est encore implémenté ici.

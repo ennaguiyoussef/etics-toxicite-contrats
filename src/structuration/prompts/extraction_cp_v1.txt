@@ -1,0 +1,6 @@
+# Prompt d'extraction du contrat particulier.
+#
+# Responsable : Ayoub · Tâche 4 (board Trello)
+#
+# Fichier squelette : rien n'est encore implémenté ici.
+# Les lignes commençant par # sont à supprimer quand le prompt est écrit.

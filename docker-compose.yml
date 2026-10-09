@@ -1,14 +1,14 @@
-# Oracle Database Free pour le developpement local.
-# Demarrage : docker compose up -d   (attendre le statut "healthy")
+# Oracle Database Free 23c pour toute l'équipe (guide de setup, étape 3).
+# Lancer depuis la racine : docker compose up -d   puis attendre "healthy".
 services:
   oracle:
     image: gvenzl/oracle-free:23-slim
     ports:
       - "1521:1521"
     environment:
-      ORACLE_PASSWORD: ${ORACLE_SYS_PASSWORD:-ChangeMe_123}
-      APP_USER: ${ORACLE_USER:-etics}
-      APP_USER_PASSWORD: ${ORACLE_PASSWORD:-ChangeMe_123}
+      ORACLE_PASSWORD: ${ORACLE_SYS_PASSWORD}
+      APP_USER: ${ORACLE_USER}
+      APP_USER_PASSWORD: ${ORACLE_PASSWORD}
     volumes:
       - oracle-data:/opt/oracle/oradata
     healthcheck:
@@ -16,5 +16,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
+
 volumes:
   oracle-data:

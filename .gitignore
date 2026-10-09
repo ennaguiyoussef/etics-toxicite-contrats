@@ -1,11 +1,19 @@
+# Secrets : chacun a son propre .env
 .env
+
+# Environnement Python et caches
+.venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-.venv/
+
+# Données locales (contrats réels, fichiers générés)
 data/raw/pdf/*
 data/staging/text/*
+data/uploads/*
 data/chroma/
 !data/**/.gitkeep
+
+# Frontend
 node_modules/
-docs/*
+frontend/dist/

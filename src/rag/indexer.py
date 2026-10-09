@@ -1,7 +1,11 @@
-"""Indexation des clauses dans ChromaDB (cle = id_clause). A IMPLEMENTER (responsable P4).
-Source des donnees : src.database.clause_repository.get_all_clauses().
 """
+Indexe les clauses (depuis Oracle) dans ChromaDB.
 
+Responsable : Driss · Tâche 5 (board Trello)
 
-def index_clauses() -> int:
-    raise NotImplementedError
+À écrire :
+- Un embedding par clause, métadonnées id_clause, assureur, produit, référence, page
+- Ne réindexer que les nouvelles versions
+
+Fichier squelette : rien n'est encore implémenté ici.
+"""

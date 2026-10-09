@@ -1,6 +1,10 @@
-"""Recherche semantique des passages pertinents. A IMPLEMENTER (P4)."""
+"""
+Les clauses les plus proches d'une question.
 
+Responsable : Driss · Tâche 6 (board Trello)
 
-def retrieve(question: str, k: int = 5) -> list[dict]:
-    """Retourne [{id_clause, texte, score}, ...]."""
-    raise NotImplementedError
+À écrire :
+- Filtrer sur la CG du rapport en cours
+
+Fichier squelette : rien n'est encore implémenté ici.
+"""

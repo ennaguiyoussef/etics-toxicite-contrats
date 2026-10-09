@@ -1,6 +1,0 @@
--- EXTENSION (a realiser apres le pipeline principal) : Data Mart leger en etoile sous Oracle.
--- Esquisse a valider par l'equipe avant implementation.
--- DIM_ASSUREUR(id_assureur, nom)
--- DIM_CATEGORIE(id_categorie, categorie_toxicite)
--- DIM_TEMPS(id_temps, date_jour, mois, annee)
--- FACT_ANALYSE_TOXICITE(id_analyse, id_assureur, id_categorie, id_temps, toxique)

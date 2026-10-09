@@ -1,0 +1,43 @@
+:
+:
+:
+:
+:
+SOUS_SECTION, 01 [enfant] SECTION, 0N [parent] SECTION
+:
+:
+:
+:
+
+:
+:
+GARANTIE: id_garantie, libelle, type_garantie
+DECLARER, 0N DOCUMENT_VERSION, 11 GARANTIE
+CONTENIR, 1N DOCUMENT_VERSION, 11 SECTION
+SECTION: id_section, titre, niveau, ordre, page_debut, page_fin
+COMPOSER, 1N SECTION, 11 CLAUSE
+:
+:
+CRITERE: id_critere, code, libelle, question
+
+:
+PRODUIT: id_produit, nom_produit, famille
+AVOIR, 0N PRODUIT, 11 DOCUMENT
+RELATION_DOCUMENT, 0N [source] DOCUMENT_VERSION, 0N [cible] DOCUMENT_VERSION: type_relation
+DOCUMENT_VERSION: id_version, numero_version, date_effet, hash_contenu, date_depot
+CONCERNER_CP, 11 RAPPORT, 0N [cp] DOCUMENT_VERSION
+CLAUSE: id_clause, reference, texte, theme, ordre
+ANALYSER, 0N CLAUSE, 11 ANALYSE_TOXICITE
+ANALYSE_TOXICITE: id_analyse, score, modele, version_prompt, date_analyse
+EVALUER, 1N ANALYSE_TOXICITE, 0N CRITERE: resultat, justification
+
+ASSUREUR: id_assureur, nom_assureur
+PROPOSER, 0N ASSUREUR, 11 PRODUIT
+DOCUMENT: id_document, type_document, reference
+VERSIONNER, 1N DOCUMENT, 11 DOCUMENT_VERSION
+CONCERNER_CG, 11 RAPPORT, 0N [cg] DOCUMENT_VERSION
+RAPPORT: id_rapport, date_rapport, niveau_risque, synthese, limites
+SELECTIONNER, 0N RAPPORT, 0N CLAUSE: statut, motif
+:
+:
+:

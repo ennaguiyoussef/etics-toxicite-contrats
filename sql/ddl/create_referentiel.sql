@@ -1,0 +1,8 @@
+-- Tables ASSUREUR, PRODUIT, CRITERE.
+--
+-- Responsable : Youssef · Tâche 3 (board Trello)
+--
+-- À écrire :
+-- - Guide de setup, étape 5.1
+--
+-- Fichier squelette : rien n'est encore implémenté ici.

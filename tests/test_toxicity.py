@@ -1,23 +1,10 @@
-import pytest
-from pydantic import ValidationError
+"""
+Tests du verdict et du score.
 
-from src.toxicity.evaluator import compute_metrics
-from src.toxicity.schemas import ToxicityVerdict
+Responsable : Imane · Tâche 3 (board Trello)
 
+À écrire :
+- OUI sans justification refusé ; score = nombre de OUI
 
-def test_metriques():
-    m = compute_metrics([1, 1, 0, 0, 1], [1, 0, 0, 1, 1])
-    assert m["precision"] == pytest.approx(2 / 3)
-    assert m["recall"] == pytest.approx(2 / 3)
-    assert m["f1"] == pytest.approx(2 / 3)
-    assert m["accuracy"] == pytest.approx(3 / 5)
-
-
-def test_metriques_sans_positif():
-    assert compute_metrics([0, 0], [0, 0])["f1"] == 0.0
-
-
-def test_verdict_toxique_exige_une_categorie():
-    with pytest.raises(ValidationError):
-        ToxicityVerdict(toxique=True, raison="abusif")
-    assert ToxicityVerdict(toxique=False, raison="ok").categorie_toxicite is None
+Fichier squelette : rien n'est encore implémenté ici.
+"""

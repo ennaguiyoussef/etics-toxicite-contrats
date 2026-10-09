@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ETICS · Architecture finale, de A à Z</title>
+<style>
+:root{--bg:#fff;--ink:#1f2937;--mute:#6b7280;--line:#e5e7eb;--acc:#0f766e;--soft:#f0fdfa;--warn:#b45309;--warnbg:#fffbeb;--code:#f3f4f6;--new:#15803d;--mod:#b45309}
+@media(prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--mute:#9ca3af;--line:#374151;--acc:#5eead4;--soft:#0f2a2a;--warn:#fbbf24;--warnbg:#2a2110;--code:#1f2937;--new:#4ade80;--mod:#fbbf24}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1020px;margin:0 auto;padding:24px 18px 72px}h1{font-size:1.9rem;margin:.2em 0}
+h2{margin-top:2.4em;padding-bottom:.3em;border-bottom:2px solid var(--acc)}h3{margin-top:1.6em}
+nav{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);z-index:5;font-size:.9rem}nav a{margin-right:12px;color:var(--acc);font-weight:600;text-decoration:none;white-space:nowrap}
+.sub{color:var(--mute)}.lead{font-size:1.1rem}.card{border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0}.warn{background:var(--warnbg);border-color:var(--warn)}.hi{background:var(--soft);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.grid .card{margin:0}
+.fig{background:#f7f7f7;color:#222;border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;margin:14px 0}.fig svg{display:block;margin:0 auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--soft)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.88em}pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto}pre code{background:none;padding:0}
+ol.flow{list-style:none;padding:0;counter-reset:s}ol.flow li{counter-increment:s;position:relative;border:1px solid var(--line);border-radius:10px;padding:12px 16px 12px 58px;margin:0 0 22px}
+ol.flow li:before{content:counter(s);position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:700;text-align:center;line-height:30px}
+ol.flow li:not(:last-child):after{content:"▼";position:absolute;left:21px;bottom:-21px;color:var(--acc);font-size:.9rem}
+.tree td:first-child{white-space:pre}.tree tr.d td:first-child code{color:var(--acc);font-weight:700}.tree td:first-child code{background:none;padding:0}
+.b{font-size:.7rem;font-weight:700;border-radius:99px;padding:1px 8px;border:1px solid}.b.new{color:var(--new)}.b.who{color:var(--acc);margin-left:6px;white-space:nowrap}.b.mod{color:var(--mod)}
+.T{display:inline-block;background:var(--acc);color:var(--bg);font-weight:700;border-radius:6px;padding:0 8px;margin-right:6px}
+.ok{color:var(--new);font-weight:600}.todo{color:var(--mod);font-weight:600}
+</style></head><body><main>
+<h1>ETICS · L'architecture finale, de A à Z</h1>
+<p class="sub">Détection de la toxicité des contrats d'assurance · M2 EID² · version finale du 4 octobre 2026</p>
+<nav><a href="#plan">1. Plan final</a><a href="#parcours">2. Parcours</a><a href="#criteres">3. Critères</a><a href="#mcd">4. MCD</a><a href="#mld">5. MLD</a><a href="#arbo">6. Arborescence</a><a href="#docker">7. Docker</a><a href="#roadmap">8. Feuille de route</a></nav>
+<div class="card warn"><strong>Comment lire cette page.</strong> C'est la référence unique du projet : tout y est, il n'y a rien à ajouter ailleurs. Elle décrit le modèle <strong>final</strong>. Le squelette du dépôt (zip) et le board Trello suivent exactement la même arborescence et les mêmes noms de tâches.</div>
+
+<h2 id="plan">1. Le plan final en un coup d'œil</h2>
+<p class="lead">ETICS lit un contrat d'assurance comme le ferait un juriste méfiant : <strong>clause par clause</strong>, avec six questions précises, puis il explique en langage simple ce qui mérite l'attention de l'assuré.</p>
+<div class="grid">
+<div class="card hi"><strong>Le problème</strong><br>Personne ne lit les 40 pages de conditions générales. Les clauses floues, déséquilibrées ou discriminatoires passent inaperçues.</div>
+<div class="card hi"><strong>Notre réponse</strong><br>L'utilisateur dépose son contrat particulier. Le système retrouve les conditions générales correspondantes, les analyse (une seule fois), et rend un rapport ciblé sur <em>ses</em> garanties.</div>
+<div class="card hi"><strong>Ce qu'on livre</strong><br>Un pipeline complet (PDF vers rapport), une API, une interface React avec dashboard et chatbot, ce rapport écrit et la soutenance.</div></div>
+<h3>Les décisions figées</h3>
+<p class="sub">Chaque ligne est une décision prise. Si quelqu'un n'est pas d'accord, c'est maintenant, une seule fois.</p>
+<table><tr><th>#</th><th>Sujet</th><th>Décision</th><th>Pourquoi</th></tr>
+<tr><td>1</td><td>Modèle de données</td><td>Générique : DOCUMENT → VERSION → SECTION → CLAUSE. CP et CG sont deux valeurs de <code>type_document</code>.</td><td>Avenants, annexes et notices s'ajoutent plus tard sans toucher à la base.</td></tr>
+<tr><td>2</td><td>Périmètre MVP</td><td>CP + CG uniquement.</td><td>Un parcours complet vaut mieux que cinq parcours à moitié finis.</td></tr>
+<tr><td>3</td><td>Lien CP ↔ CG</td><td>Automatique par assureur + produit + référence + version ; choix manuel si aucune correspondance fiable.</td><td>Le CP cite en général la référence de ses CG.</td></tr>
+<tr><td>4</td><td>Cohérence</td><td>Une CG d'un autre assureur ou produit est refusée.</td><td>Un rapport faux est pire que pas de rapport.</td></tr>
+<tr><td>5</td><td>Cache</td><td>Une analyse est réutilisée si même version (hash), même modèle et même prompt ; sinon nouvelle analyse, l'ancienne est conservée.</td><td>Économise du temps et de l'argent LLM, garde l'historique.</td></tr>
+<tr><td>6</td><td>Grille d'analyse</td><td>6 critères T01 à T06, chacun avec un oui/non et une justification courte.</td><td>Une grille fixe est explicable, comparable et évaluable.</td></tr>
+<tr><td>7</td><td>Convention « oui »</td><td>Un « oui » signale un <strong>problème</strong> (la clause pose une difficulté sur ce critère).</td><td>Évite de confondre « claire » et « floue » dans le score.</td></tr>
+<tr><td>8</td><td>Score</td><td>Calculé en SQL/Python à partir des « oui ». Jamais un pourcentage inventé par le LLM.</td><td>Reproductible et défendable devant un jury.</td></tr>
+<tr><td>9</td><td>Vocabulaire du rapport</td><td>« Clauses pertinentes » et « potentiellement applicables », jamais de conclusion juridique ; section « limites » obligatoire.</td><td>Nous ne sommes pas juristes.</td></tr>
+<tr><td>10</td><td>RGPD</td><td>Aucune donnée personnelle d'assuré en base (pas de nom). On garde l'assureur, le produit, les garanties.</td><td>Le rapport n'en a pas besoin.</td></tr>
+<tr><td>11</td><td>Technologies</td><td>Oracle Free 23c (Docker), Pydantic, FastAPI, React, LangGraph, ChromaDB (RAG), un LLM au choix.</td><td>Stack déjà validée et utilisée par l'équipe.</td></tr></table>
+<h3>Ce qui vient plus tard (hors MVP)</h3>
+<p>Avenants, annexes et notices dans le parcours ; rapprochement garanties ↔ clauses par embeddings (RAG) ; OCR des scans ; Data Mart (faits et dimensions) ; authentification des utilisateurs.</p>
+
+<h2 id="parcours">2. Le parcours, du premier clic au rapport</h2>
+<p>Image à garder en tête : la CG est une <em>bibliothèque</em> que l'on remplit une fois pour toutes, le CP est un <em>guichet</em> où chaque utilisateur vient chercher une réponse.</p>
+<div class="grid"><div class="card hi"><strong>Point de départ</strong><br>Un PDF : le CP déposé par l'utilisateur (ou une CG, en mode corpus).</div><div class="card hi"><strong>Point d'arrivée</strong><br>Un rapport enregistré dans <code>RAPPORT</code> et affiché : clauses prioritaires, score, extrait, page, explication simple, limites.</div></div>
+<ol class="flow" style="margin-top:20px">
+<li><strong>Dépôt du CP.</strong> L'interface appelle <code>POST /cp</code>. Le fichier est enregistré dans <code>data/uploads/</code> et son <strong>hash</strong> est calculé : un document déjà vu n'est pas retraité.</li>
+<li><strong>Extraction du CP</strong> (P2). Le LLM sort un JSON : assureur, produit, référence et version des CG, garanties et options. Pydantic valide la forme, <code>validator.py</code> vérifie que ces valeurs figurent bien dans le PDF. Aucune donnée personnelle n'est conservée. Écriture dans <code>ASSUREUR</code>, <code>PRODUIT</code>, <code>DOCUMENT</code>, <code>DOCUMENT_VERSION</code> et <code>GARANTIE</code>.</li>
+<li><strong>Recherche de la CG.</strong> Oracle cherche d'abord par assureur + produit + référence + version, puis vérifie que la version est la bonne.</li>
+<li><strong>Trois cas.</strong> (a) CG trouvée et analyse réutilisable : on récupère clauses et résultats. (b) CG trouvée mais analyse absente ou incompatible (autre modèle ou autre prompt) : on la ré-analyse. (c) CG introuvable : l'API répond <code>cg_requise</code>, l'utilisateur dépose la CG, on vérifie assureur, produit et référence.</li>
+<li><strong>Structuration et analyse de la CG, une seule fois</strong> (P2 et P3). Classification du document, extraction SECTION → CLAUSE (avec pages), puis pour chaque clause les 6 critères T01 à T06. Tout est enregistré (<code>SECTION</code>, <code>CLAUSE</code>, <code>ANALYSE_TOXICITE</code>, <code>EVALUER</code>).</li>
+<li><strong>Clauses pertinentes pour ce CP</strong> (P5). Les clauses générales sont retenues ; les clauses de garanties sont rapprochées des garanties et options du CP. Quand le rapprochement est incertain, la clause est marquée « potentiellement applicable » (table <code>SELECTIONNER</code>).</li>
+<li><strong>Rapport</strong> (P5). Score par clause (nombre de « oui »), niveau de risque global, top des clauses prioritaires avec catégorie, extrait, page et explication, plus la section « limites ». Enregistré dans <code>RAPPORT</code>.</li>
+<li><strong>Arrivée.</strong> <code>GET /rapport/{id}</code> affiche le rapport. En parallèle : le dashboard (<code>GET /stats/...</code>), le chatbot RAG (clauses → ChromaDB), et l'orchestration (watcher ou LangGraph) qui déclenche les étapes sans jamais transformer la donnée.</li></ol>
+<h3>Diagramme de séquence</h3>
+<div class="fig"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Utilisateur
+  participant F as Frontend React
+  participant A as API FastAPI
+  participant L as LLM
+  participant O as Oracle
+  U->>F: Dépose son CP (PDF)
+  F->>A: POST /cp
+  A->>A: Hash du fichier, texte page par page
+  A->>L: Extraire assureur, produit, réf. et version des CG, garanties, options
+  L-->>A: JSON validé (Pydantic + contrôles factuels)
+  A->>O: INSERT DOCUMENT CP, VERSION, GARANTIE
+  A->>O: Chercher la CG (assureur, produit, référence, version)
+  alt CG trouvée et analyse réutilisable (même hash, modèle, prompt)
+    O-->>A: Clauses et analyses existantes
+  else CG absente, ou analyse absente / incompatible
+    opt CG absente
+      A-->>F: Demande le dépôt de la CG
+      U->>F: Dépose la CG (PDF)
+      F->>A: POST /cp/ID/cg
+      A->>A: Vérifier assureur, produit, référence
+    end
+    A->>L: Classer le document, extraire SECTION puis CLAUSE
+    L-->>A: Structure validée
+    A->>O: INSERT VERSION, SECTION, CLAUSE
+    loop Pour chaque clause
+      A->>L: Évaluer T01 à T06 (oui ou non + justification)
+      L-->>A: Résultat par critère
+      A->>O: INSERT ANALYSE_TOXICITE et EVALUER
+    end
+  end
+  A->>O: Rapprocher garanties du CP et clauses de la CG (SELECTIONNER)
+  A->>A: Score par clause, niveau de risque, limites
+  A->>L: Rédiger la synthèse en langage simple
+  A->>O: INSERT RAPPORT
+  A-->>F: Rapport
+  F-->>U: Affichage
+</pre></div>
+<p class="sub">Le diagramme se charge depuis internet (Mermaid). S'il ne s'affiche pas, le texte ci-dessus reste lisible tel quel.</p>
+
+<h2 id="criteres">3. Les six critères d'analyse (T01 à T06)</h2>
+<p>Pour chaque clause, le LLM répond à six questions fermées. Exemple de réponse : <strong>T01 = oui, T02 = non, T03 = oui</strong>, avec une justification courte pour chaque « oui ».</p>
+<table><tr><th>Code</th><th>Critère</th><th>La question posée</th><th>Exemple de clause problématique</th></tr>
+<tr><td><span class="T">T01</span></td><td>Transparence</td><td>La clause est-elle claire ?</td><td>« La garantie peut être réduite selon certaines conditions » : quelles conditions ?</td></tr>
+<tr><td><span class="T">T02</span></td><td>Déséquilibre / équité</td><td>La clause favorise-t-elle trop l'assureur ?</td><td>L'assuré doit répondre sous 24 h, mais l'assureur n'a aucun délai précis.</td></tr>
+<tr><td><span class="T">T03</span></td><td>Risque potentiellement abusif</td><td>La conséquence semble-t-elle excessive ?</td><td>Une petite erreur de déclaration entraîne la perte totale de l'indemnisation.</td></tr>
+<tr><td><span class="T">T04</span></td><td>Vulnérabilité / consentement</td><td>La clause peut-elle pénaliser fortement une personne vulnérable ?</td><td>Toute démarche doit être faite uniquement en ligne sous 24 h.</td></tr>
+<tr><td><span class="T">T05</span></td><td>Données personnelles / vie privée</td><td>L'utilisation des données est-elle claire et limitée ?</td><td>« Vos données peuvent être partagées avec nos partenaires », sans dire lesquels ni pourquoi.</td></tr>
+<tr><td><span class="T">T06</span></td><td>Discrimination</td><td>Certaines catégories de personnes sont-elles traitées différemment ?</td><td>Une catégorie reçoit automatiquement une couverture moins avantageuse, sans justification claire.</td></tr></table>
+<h3>Comment on passe des « oui » au rapport</h3>
+<div class="grid">
+<div class="card"><strong>Score d'une clause</strong><br>Nombre de critères à « oui », de 0 à 6.<br>0 : aucun signal · 1 : à surveiller · 2 ou plus : <strong>prioritaire</strong>. Un « oui » sur T04 ou T06 rend la clause prioritaire d'office (sujets sensibles).</div>
+<div class="card"><strong>Niveau de risque du rapport</strong><br>Part de clauses prioritaires parmi les clauses pertinentes : moins de 10 % faible, moins de 25 % modéré, sinon élevé. Seuils provisoires, à calibrer sur le Gold Standard.</div>
+<div class="card"><strong>Qui calcule ?</strong><br>SQL et Python (<code>src/report/scoring.py</code>, vue <code>V_SCORE_CLAUSE</code>). Le LLM ne fait que répondre oui/non et justifier.</div></div>
+<h3>Format de réponse attendu du LLM</h3>
+<pre><code>{ "T01": {"resultat": "oui", "justification": "Les conditions de réduction ne sont pas précisées."},
+  "T02": {"resultat": "non", "justification": ""},
+  "T03": {"resultat": "oui", "justification": "Perte totale de l'indemnisation pour une erreur mineure."},
+  "T04": {"resultat": "non", "justification": ""},
+  "T05": {"resultat": "non", "justification": ""},
+  "T06": {"resultat": "non", "justification": ""} }</code></pre>
+<p>Chaque ligne devient une ligne de la table <code>EVALUER</code> (analyse × critère). Le Gold Standard annoté par l'équipe sert à mesurer précision, rappel et F1 <strong>par critère</strong>.</p>
+
+<h2 id="mcd">4. MCD : le modèle conceptuel</h2>
+<p>Lecture rapide : un <strong>assureur</strong> propose des <strong>produits</strong> ; un produit a des <strong>documents</strong> (CP, CG...) ; un document a des <strong>versions</strong> ; une version contient des <strong>sections</strong> qui contiennent des <strong>clauses</strong> ; chaque clause est <strong>analysée</strong> et évaluée sur les <strong>critères</strong> ; un <strong>rapport</strong> relie une version de CP à une version de CG et sélectionne des clauses.</p>
+<div class="fig">
+<svg role="img" aria-label="MCD final du projet ETICS" style="min-width:960px;width:100%;height:auto" viewBox="0 0 1476 496" xmlns="http://www.w3.org/2000/svg">
+<rect x="0" y="0" width="1476" height="496" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<path d="M821 156 C777 85.67 777 45.33 821 35" fill="none" stroke="#000000" stroke-width="1"/>
+	<path d="M821 156 C865 85.67 865 45.33 821 35" fill="none" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M865 9 a14 14 90 0 1 14 14 V35 h-116 V23 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M879 35 v12 a14 14 90 0 1 -14 14 H777 a14 14 90 0 1 -14 -14 V35 H116" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="763" y="9" width="116" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="763" y1="35" x2="879" y2="35" stroke="#000000" stroke-width="1"/>
+		<text x="770" y="27.6" fill="#000000" font-family="Courier New" font-size="14">SOUS_SECTION</text>
+	</g>
+	<text x="795" y="77" fill="#000000" font-family="Courier New" font-size="12" onmouseover="show_551ae5f2(evt,'enfant')" onmouseout="hide_551ae5f2(evt)" style="cursor: pointer;">0,1</text>
+	<text x="824" y="77" fill="#000000" font-family="Courier New" font-size="12" onmouseover="show_551ae5f2(evt,'parent')" onmouseout="hide_551ae5f2(evt)" style="cursor: pointer;">0,N</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<path d="M657 277 C620.21 207.36 558.55 167.02 472 156" fill="none" stroke="#000000" stroke-width="1"/>
+	<line x1="329" y1="156" x2="472" y2="156" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M499 130 a14 14 90 0 1 14 14 V156 h-82 V144 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M513 156 v12 a14 14 90 0 1 -14 14 H445 a14 14 90 0 1 -14 -14 V156 H82" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="431" y="130" width="82" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="431" y1="156" x2="513" y2="156" stroke="#000000" stroke-width="1"/>
+		<text x="438" y="148.6" fill="#000000" font-family="Courier New" font-size="14">DECLARER</text>
+	</g>
+	<text x="556" y="205.98" fill="#000000" font-family="Courier New" font-size="12">0,N</text>
+	<text x="394" y="172" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="657" y1="277" x2="657" y2="156" stroke="#000000" stroke-width="1"/>
+	<line x1="821" y1="156" x2="657" y2="156" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M684 130 a14 14 90 0 1 14 14 V156 h-82 V144 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M698 156 v12 a14 14 90 0 1 -14 14 H630 a14 14 90 0 1 -14 -14 V156 H82" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="616" y="130" width="82" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="616" y1="156" x2="698" y2="156" stroke="#000000" stroke-width="1"/>
+		<text x="623" y="148.6" fill="#000000" font-family="Courier New" font-size="14">CONTENIR</text>
+	</g>
+	<text x="662" y="207" fill="#000000" font-family="Courier New" font-size="12">1,N</text>
+	<text x="745" y="172" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="821" y1="156" x2="972" y2="156" stroke="#000000" stroke-width="1"/>
+	<line x1="972" y1="277" x2="972" y2="156" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M999 130 a14 14 90 0 1 14 14 V156 h-82 V144 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M1013 156 v12 a14 14 90 0 1 -14 14 H945 a14 14 90 0 1 -14 -14 V156 H82" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="931" y="130" width="82" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="931" y1="156" x2="1013" y2="156" stroke="#000000" stroke-width="1"/>
+		<text x="938" y="148.6" fill="#000000" font-family="Courier New" font-size="14">COMPOSER</text>
+	</g>
+	<text x="874" y="172" fill="#000000" font-family="Courier New" font-size="12">1,N</text>
+	<text x="977" y="207" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="195" y1="277" x2="329" y2="277" stroke="#000000" stroke-width="1"/>
+	<line x1="329" y1="425" x2="329" y2="277" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M344 251 a14 14 90 0 1 14 14 V277 h-58 V265 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M358 277 v12 a14 14 90 0 1 -14 14 H314 a14 14 90 0 1 -14 -14 V277 H58" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="300" y="251" width="58" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="300" y1="277" x2="358" y2="277" stroke="#000000" stroke-width="1"/>
+		<text x="308" y="269.6" fill="#000000" font-family="Courier New" font-size="14">AVOIR</text>
+	</g>
+	<text x="252" y="293" fill="#000000" font-family="Courier New" font-size="12">0,N</text>
+	<text x="334" y="373" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<path d="M657 277 C599.33 309 537.67 309 472 277" fill="none" stroke="#000000" stroke-width="1"/>
+	<path d="M657 277 C599.33 245 537.67 245 472 277" fill="none" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M537 251 a14 14 90 0 1 14 14 V277 h-158 V265 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M551 277 v12 a14 14 90 0 1 -14 14 H407 a14 14 90 0 1 -14 -14 V277 H158" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="393" y="251" width="158" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="393" y1="277" x2="551" y2="277" stroke="#000000" stroke-width="1"/>
+		<text x="400" y="269.6" fill="#000000" font-family="Courier New" font-size="14">RELATION_DOCUMENT</text>
+		<text x="400" y="295.6" fill="#000000" font-family="Courier New" font-size="14">type_relation</text>
+	</g>
+	<text x="556" y="292" fill="#000000" font-family="Courier New" font-size="12" onmouseover="show_551ae5f2(evt,'source')" onmouseout="hide_551ae5f2(evt)" style="cursor: pointer;">0,N</text>
+	<text x="556" y="270" fill="#000000" font-family="Courier New" font-size="12" onmouseover="show_551ae5f2(evt,'cible')" onmouseout="hide_551ae5f2(evt)" style="cursor: pointer;">0,N</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="821" y1="425" x2="821" y2="277" stroke="#000000" stroke-width="1"/>
+	<line x1="657" y1="277" x2="821" y2="277" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M865 251 a14 14 90 0 1 14 14 V277 h-116 V265 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M879 277 v12 a14 14 90 0 1 -14 14 H777 a14 14 90 0 1 -14 -14 V277 H116" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="763" y="251" width="116" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="763" y1="277" x2="879" y2="277" stroke="#000000" stroke-width="1"/>
+		<text x="770" y="269.6" fill="#000000" font-family="Courier New" font-size="14">CONCERNER_CP</text>
+	</g>
+	<text x="826" y="355" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+	<text x="735" y="293" fill="#000000" font-family="Courier New" font-size="12" onmouseover="show_551ae5f2(evt,'cp')" onmouseout="hide_551ae5f2(evt)" style="cursor: pointer;">0,N</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="972" y1="277" x2="1090" y2="277" stroke="#000000" stroke-width="1"/>
+	<line x1="1237" y1="277" x2="1090" y2="277" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M1117 251 a14 14 90 0 1 14 14 V277 h-82 V265 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M1131 277 v12 a14 14 90 0 1 -14 14 H1063 a14 14 90 0 1 -14 -14 V277 H82" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="1049" y="251" width="82" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="1049" y1="277" x2="1131" y2="277" stroke="#000000" stroke-width="1"/>
+		<text x="1056" y="269.6" fill="#000000" font-family="Courier New" font-size="14">ANALYSER</text>
+	</g>
+	<text x="1021" y="293" fill="#000000" font-family="Courier New" font-size="12">0,N</text>
+	<text x="1136" y="293" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="1237" y1="277" x2="1405" y2="277" stroke="#000000" stroke-width="1"/>
+	<line x1="1405" y1="156" x2="1405" y2="277" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M1453 242 a14 14 90 0 1 14 14 V268 h-124 V256 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M1467 268 v30 a14 14 90 0 1 -14 14 H1357 a14 14 90 0 1 -14 -14 V268 H124" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="1343" y="242" width="124" height="70" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="1343" y1="268" x2="1467" y2="268" stroke="#000000" stroke-width="1"/>
+		<text x="1375" y="260.6" fill="#000000" font-family="Courier New" font-size="14">EVALUER</text>
+		<text x="1350" y="286.6" fill="#000000" font-family="Courier New" font-size="14">resultat</text>
+		<text x="1350" y="304.6" fill="#000000" font-family="Courier New" font-size="14">justification</text>
+	</g>
+	<text x="1315" y="293" fill="#000000" font-family="Courier New" font-size="12">1,N</text>
+	<text x="1410" y="225" fill="#000000" font-family="Courier New" font-size="12">0,N</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="65" y1="425" x2="195" y2="425" stroke="#000000" stroke-width="1"/>
+	<line x1="195" y1="277" x2="195" y2="425" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M222 399 a14 14 90 0 1 14 14 V425 h-82 V413 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M236 425 v12 a14 14 90 0 1 -14 14 H168 a14 14 90 0 1 -14 -14 V425 H82" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="154" y="399" width="82" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="154" y1="425" x2="236" y2="425" stroke="#000000" stroke-width="1"/>
+		<text x="161" y="417.6" fill="#000000" font-family="Courier New" font-size="14">PROPOSER</text>
+	</g>
+	<text x="126" y="441" fill="#000000" font-family="Courier New" font-size="12">0,N</text>
+	<text x="200" y="337" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="329" y1="425" x2="472" y2="425" stroke="#000000" stroke-width="1"/>
+	<path d="M657 277 C623.92 353.87 562.25 403.2 472 425" fill="none" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M508 399 a14 14 90 0 1 14 14 V425 h-100 V413 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M522 425 v12 a14 14 90 0 1 -14 14 H436 a14 14 90 0 1 -14 -14 V425 H100" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="422" y="399" width="100" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="422" y1="425" x2="522" y2="425" stroke="#000000" stroke-width="1"/>
+		<text x="430" y="417.6" fill="#000000" font-family="Courier New" font-size="14">VERSIONNER</text>
+	</g>
+	<text x="394" y="441" fill="#000000" font-family="Courier New" font-size="12">1,N</text>
+	<text x="573.97" y="355" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="821" y1="425" x2="657" y2="425" stroke="#000000" stroke-width="1"/>
+	<line x1="657" y1="277" x2="657" y2="425" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M701 399 a14 14 90 0 1 14 14 V425 h-116 V413 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M715 425 v12 a14 14 90 0 1 -14 14 H613 a14 14 90 0 1 -14 -14 V425 H116" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="599" y="399" width="116" height="52" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="599" y1="425" x2="715" y2="425" stroke="#000000" stroke-width="1"/>
+		<text x="606" y="417.6" fill="#000000" font-family="Courier New" font-size="14">CONCERNER_CG</text>
+	</g>
+	<text x="733" y="441" fill="#000000" font-family="Courier New" font-size="12">1,1</text>
+	<text x="662" y="355" fill="#000000" font-family="Courier New" font-size="12" onmouseover="show_551ae5f2(evt,'cg')" onmouseout="hide_551ae5f2(evt)" style="cursor: pointer;">0,N</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<line x1="821" y1="425" x2="972" y2="425" stroke="#000000" stroke-width="1"/>
+	<line x1="972" y1="277" x2="972" y2="425" stroke="#000000" stroke-width="1"/>
+	<g>
+		<path d="M1016 390 a14 14 90 0 1 14 14 V416 h-116 V404 a14 14 90 0 1 14 -14" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<path d="M1030 416 v30 a14 14 90 0 1 -14 14 H928 a14 14 90 0 1 -14 -14 V416 H116" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0"/>
+		<rect x="914" y="390" width="116" height="70" fill="none" rx="14" stroke="#000000" stroke-width="1.5"/>
+		<line x1="914" y1="416" x2="1030" y2="416" stroke="#000000" stroke-width="1"/>
+		<text x="921" y="408.6" fill="#000000" font-family="Courier New" font-size="14">SELECTIONNER</text>
+		<text x="921" y="434.6" fill="#000000" font-family="Courier New" font-size="14">statut</text>
+		<text x="921" y="452.6" fill="#000000" font-family="Courier New" font-size="14">motif</text>
+	</g>
+	<text x="886" y="441" fill="#000000" font-family="Courier New" font-size="12">0,N</text>
+	<text x="977" y="355" fill="#000000" font-family="Courier New" font-size="12">0,N</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="269" y="112" width="120" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="269" y="138" width="120" height="62" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="269" y="112" width="120" height="88" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="269" y1="138" x2="389" y2="138" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="295" y="130.6" fill="#000000" font-family="Courier New" font-size="14">GARANTIE</text>
+	<text x="274" y="156.6" fill="#000000" font-family="Courier New" font-size="14">id_garantie</text>
+	<line x1="274" y1="159" x2="368" y2="159" stroke="#000000" stroke-width="1"/>
+	<text x="274" y="174.6" fill="#000000" font-family="Courier New" font-size="14">libelle</text>
+	<text x="274" y="192.6" fill="#000000" font-family="Courier New" font-size="14">type_garantie</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="773" y="85" width="96" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="773" y="111" width="96" height="116" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="773" y="85" width="96" height="142" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="773" y1="111" x2="869" y2="111" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="791" y="103.6" fill="#000000" font-family="Courier New" font-size="14">SECTION</text>
+	<text x="778" y="129.6" fill="#000000" font-family="Courier New" font-size="14">id_section</text>
+	<line x1="778" y1="132" x2="863" y2="132" stroke="#000000" stroke-width="1"/>
+	<text x="778" y="147.6" fill="#000000" font-family="Courier New" font-size="14">titre</text>
+	<text x="778" y="165.6" fill="#000000" font-family="Courier New" font-size="14">niveau</text>
+	<text x="778" y="183.6" fill="#000000" font-family="Courier New" font-size="14">ordre</text>
+	<text x="778" y="201.6" fill="#000000" font-family="Courier New" font-size="14">page_debut</text>
+	<text x="778" y="219.6" fill="#000000" font-family="Courier New" font-size="14">page_fin</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="1357" y="103" width="96" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="1357" y="129" width="96" height="80" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="1357" y="103" width="96" height="106" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="1357" y1="129" x2="1453" y2="129" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="1375" y="121.6" fill="#000000" font-family="Courier New" font-size="14">CRITERE</text>
+	<text x="1362" y="147.6" fill="#000000" font-family="Courier New" font-size="14">id_critere</text>
+	<line x1="1362" y1="150" x2="1447" y2="150" stroke="#000000" stroke-width="1"/>
+	<text x="1362" y="165.6" fill="#000000" font-family="Courier New" font-size="14">code</text>
+	<text x="1362" y="183.6" fill="#000000" font-family="Courier New" font-size="14">libelle</text>
+	<text x="1362" y="201.6" fill="#000000" font-family="Courier New" font-size="14">question</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="143" y="233" width="104" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="143" y="259" width="104" height="62" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="143" y="233" width="104" height="88" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="143" y1="259" x2="247" y2="259" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="165" y="251.6" fill="#000000" font-family="Courier New" font-size="14">PRODUIT</text>
+	<text x="148" y="277.6" fill="#000000" font-family="Courier New" font-size="14">id_produit</text>
+	<line x1="148" y1="280" x2="233" y2="280" stroke="#000000" stroke-width="1"/>
+	<text x="148" y="295.6" fill="#000000" font-family="Courier New" font-size="14">nom_produit</text>
+	<text x="148" y="313.6" fill="#000000" font-family="Courier New" font-size="14">famille</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="584" y="215" width="146" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="584" y="241" width="146" height="98" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="584" y="215" width="146" height="124" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="584" y1="241" x2="730" y2="241" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="589" y="233.6" fill="#000000" font-family="Courier New" font-size="14">DOCUMENT_VERSION</text>
+	<text x="589" y="259.6" fill="#000000" font-family="Courier New" font-size="14">id_version</text>
+	<line x1="589" y1="262" x2="674" y2="262" stroke="#000000" stroke-width="1"/>
+	<text x="589" y="277.6" fill="#000000" font-family="Courier New" font-size="14">numero_version</text>
+	<text x="589" y="295.6" fill="#000000" font-family="Courier New" font-size="14">date_effet</text>
+	<text x="589" y="313.6" fill="#000000" font-family="Courier New" font-size="14">hash_contenu</text>
+	<text x="589" y="331.6" fill="#000000" font-family="Courier New" font-size="14">date_depot</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="928" y="215" width="88" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="928" y="241" width="88" height="98" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="928" y="215" width="88" height="124" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="928" y1="241" x2="1016" y2="241" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="946" y="233.6" fill="#000000" font-family="Courier New" font-size="14">CLAUSE</text>
+	<text x="933" y="259.6" fill="#000000" font-family="Courier New" font-size="14">id_clause</text>
+	<line x1="933" y1="262" x2="1010" y2="262" stroke="#000000" stroke-width="1"/>
+	<text x="933" y="277.6" fill="#000000" font-family="Courier New" font-size="14">reference</text>
+	<text x="933" y="295.6" fill="#000000" font-family="Courier New" font-size="14">texte</text>
+	<text x="933" y="313.6" fill="#000000" font-family="Courier New" font-size="14">theme</text>
+	<text x="933" y="331.6" fill="#000000" font-family="Courier New" font-size="14">ordre</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="1164" y="215" width="146" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="1164" y="241" width="146" height="98" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="1164" y="215" width="146" height="124" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="1164" y1="241" x2="1310" y2="241" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="1169" y="233.6" fill="#000000" font-family="Courier New" font-size="14">ANALYSE_TOXICITE</text>
+	<text x="1169" y="259.6" fill="#000000" font-family="Courier New" font-size="14">id_analyse</text>
+	<line x1="1169" y1="262" x2="1254" y2="262" stroke="#000000" stroke-width="1"/>
+	<text x="1169" y="277.6" fill="#000000" font-family="Courier New" font-size="14">score</text>
+	<text x="1169" y="295.6" fill="#000000" font-family="Courier New" font-size="14">modele</text>
+	<text x="1169" y="313.6" fill="#000000" font-family="Courier New" font-size="14">version_prompt</text>
+	<text x="1169" y="331.6" fill="#000000" font-family="Courier New" font-size="14">date_analyse</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="9" y="390" width="112" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="9" y="416" width="112" height="44" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="9" y="390" width="112" height="70" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="9" y1="416" x2="121" y2="416" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="31" y="408.6" fill="#000000" font-family="Courier New" font-size="14">ASSUREUR</text>
+	<text x="14" y="434.6" fill="#000000" font-family="Courier New" font-size="14">id_assureur</text>
+	<line x1="14" y1="437" x2="108" y2="437" stroke="#000000" stroke-width="1"/>
+	<text x="14" y="452.6" fill="#000000" font-family="Courier New" font-size="14">nom_assureur</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="269" y="381" width="120" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="269" y="407" width="120" height="62" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="269" y="381" width="120" height="88" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="269" y1="407" x2="389" y2="407" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="295" y="399.6" fill="#000000" font-family="Courier New" font-size="14">DOCUMENT</text>
+	<text x="274" y="425.6" fill="#000000" font-family="Courier New" font-size="14">id_document</text>
+	<line x1="274" y1="428" x2="368" y2="428" stroke="#000000" stroke-width="1"/>
+	<text x="274" y="443.6" fill="#000000" font-family="Courier New" font-size="14">type_document</text>
+	<text x="274" y="461.6" fill="#000000" font-family="Courier New" font-size="14">reference</text>
+</g>
+
+
+<g class="page_0_551ae5f2 diagram_page" visibility="visible">
+	<g>
+		<rect x="761" y="363" width="120" height="26" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="761" y="389" width="120" height="98" fill="#FFFFFF" stroke="none" stroke-width="0" opacity="1"/>
+		<rect x="761" y="363" width="120" height="124" fill="none" stroke="#000000" stroke-width="1.5" opacity="1"/>
+		<line x1="761" y1="389" x2="881" y2="389" stroke="#000000" stroke-width="1"/>
+	</g>
+	<text x="791" y="381.6" fill="#000000" font-family="Courier New" font-size="14">RAPPORT</text>
+	<text x="766" y="407.6" fill="#000000" font-family="Courier New" font-size="14">id_rapport</text>
+	<line x1="766" y1="410" x2="851" y2="410" stroke="#000000" stroke-width="1"/>
+	<text x="766" y="425.6" fill="#000000" font-family="Courier New" font-size="14">date_rapport</text>
+	<text x="766" y="443.6" fill="#000000" font-family="Courier New" font-size="14">niveau_risque</text>
+	<text x="766" y="461.6" fill="#000000" font-family="Courier New" font-size="14">synthese</text>
+	<text x="766" y="479.6" fill="#000000" font-family="Courier New" font-size="14">limites</text>
+</g>
+
+
+<script type="text/ecmascript">
+<![CDATA[
+	function show_551ae5f2(evt, text) {
+		var pos = (evt.target.getAttribute("y") < 451) ? "bottom" : "top";
+		var note = document.getElementById(pos + "_note_551ae5f2");
+		note.textContent = text;
+		note.setAttributeNS(null, "visibility", "visible");
+		document.getElementById(pos + "_overlay_551ae5f2").setAttributeNS(null, "visibility", "visible");
+	}
+	function hide_551ae5f2(evt) {
+		document.getElementById("top_note_551ae5f2").setAttributeNS(null, "visibility", "hidden");
+		document.getElementById("top_overlay_551ae5f2").setAttributeNS(null, "visibility", "hidden");
+		document.getElementById("bottom_note_551ae5f2").setAttributeNS(null, "visibility", "hidden");
+		document.getElementById("bottom_overlay_551ae5f2").setAttributeNS(null, "visibility", "hidden");
+	}
+]]>
+</script>
+<rect id="top_overlay_551ae5f2" x="0" y="0" width="100%" height="40" fill="#000000" stroke-width="0" opacity="0.7" visibility="hidden"/>
+<text id="top_note_551ae5f2" text-anchor="middle" x="738" y="24" fill="#FFFFFF" font-family="Liberation Serif" font-size="14" visibility="hidden"></text>
+<rect id="bottom_overlay_551ae5f2" x="0" y="456" width="100%" height="40" fill="#000000" stroke-width="0" opacity="0.7" visibility="hidden"/>
+<text id="bottom_note_551ae5f2" text-anchor="middle" x="738" y="480" fill="#FFFFFF" font-family="Liberation Serif" font-size="14" visibility="hidden"></text>
+</svg></div>
+<table><tr><th>Association</th><th>Cardinalités</th><th>Ce que ça veut dire</th></tr>
+<tr><td>PROPOSER</td><td>ASSUREUR 0,N — PRODUIT 1,1</td><td>Un assureur propose plusieurs produits ; un produit appartient à un seul assureur.</td></tr>
+<tr><td>AVOIR</td><td>PRODUIT 0,N — DOCUMENT 1,1</td><td>Un produit a plusieurs documents (CG, CP...).</td></tr>
+<tr><td>VERSIONNER</td><td>DOCUMENT 1,N — VERSION 1,1</td><td>Une nouvelle version ne remplace jamais l'ancienne.</td></tr>
+<tr><td>RELATION_DOCUMENT</td><td>VERSION 0,N — VERSION 0,N</td><td>Lie deux versions : un CP qui se réfère à une CG, un avenant qui modifie une CG (<code>type_relation</code>).</td></tr>
+<tr><td>DECLARER</td><td>VERSION 0,N — GARANTIE 1,1</td><td>Garanties et options déclarées dans une version de CP.</td></tr>
+<tr><td>CONTENIR</td><td>VERSION 1,N — SECTION 1,1</td><td>Une version est découpée en sections.</td></tr>
+<tr><td>SOUS_SECTION</td><td>SECTION 0,1 — SECTION 0,N</td><td>Une section peut contenir des sous-sections.</td></tr>
+<tr><td>COMPOSER</td><td>SECTION 1,N — CLAUSE 1,1</td><td>Une section contient des clauses.</td></tr>
+<tr><td>ANALYSER</td><td>CLAUSE 0,N — ANALYSE_TOXICITE 1,1</td><td>Une clause peut être analysée plusieurs fois (autre modèle, autre prompt) : l'historique est gardé.</td></tr>
+<tr><td>EVALUER</td><td>ANALYSE 1,N — CRITERE 0,N (<code>resultat</code>, <code>justification</code>)</td><td>Le résultat de chaque critère T01 à T06 pour chaque analyse.</td></tr>
+<tr><td>CONCERNER_CP / CONCERNER_CG</td><td>RAPPORT 1,1 — VERSION 0,N</td><td>Un rapport relie exactement une version de CP et une version de CG.</td></tr>
+<tr><td>SELECTIONNER</td><td>RAPPORT 0,N — CLAUSE 0,N (<code>statut</code>, <code>motif</code>)</td><td>Clauses retenues dans le rapport : <em>applicable</em> ou <em>potentiellement applicable</em>.</td></tr></table>
+
+<h2 id="mld">5. MLD : les tables Oracle</h2>
+<p class="sub"><u>Souligné</u> = clé primaire · <em>#champ</em> = clé étrangère. Généré automatiquement par Mocodo à partir du MCD ci-dessus : les deux sont toujours cohérents.</p>
+<table><tr><th>Table</th><th>Colonnes</th></tr><tr><th>ANALYSE_TOXICITE</th><td><u>id_analyse</u>, score, modele, version_prompt, date_analyse, <em>#id_clause</em></td></tr><tr><th>ASSUREUR</th><td><u>id_assureur</u>, nom_assureur</td></tr><tr><th>CLAUSE</th><td><u>id_clause</u>, reference, texte, theme, ordre, <em>#id_section</em></td></tr><tr><th>CRITERE</th><td><u>id_critere</u>, code, libelle, question</td></tr><tr><th>DOCUMENT</th><td><u>id_document</u>, type_document, reference, <em>#id_produit</em></td></tr><tr><th>DOCUMENT_VERSION</th><td><u>id_version</u>, numero_version, date_effet, hash_contenu, date_depot, <em>#id_document</em></td></tr><tr><th>EVALUER</th><td><u>id_analyse</u> <em>(FK)</em>, <u>id_critere</u> <em>(FK)</em>, resultat, justification</td></tr><tr><th>GARANTIE</th><td><u>id_garantie</u>, libelle, type_garantie, <em>#id_version</em></td></tr><tr><th>PRODUIT</th><td><u>id_produit</u>, nom_produit, famille, <em>#id_assureur</em></td></tr><tr><th>RAPPORT</th><td><u>id_rapport</u>, date_rapport, niveau_risque, synthese, limites, <em>#id_version_cp</em>, <em>#id_version_cg</em></td></tr><tr><th>RELATION_DOCUMENT</th><td><u>id_version_source</u> <em>(FK)</em>, <u>id_version_cible</u> <em>(FK)</em>, type_relation</td></tr><tr><th>SECTION</th><td><u>id_section</u>, titre, niveau, ordre, page_debut, page_fin, <em>#id_section_parent</em>, <em>#id_version</em></td></tr><tr><th>SELECTIONNER</th><td><u>id_rapport</u> <em>(FK)</em>, <u>id_clause</u> <em>(FK)</em>, statut, motif</td></tr></table>
+<div class="card warn"><strong>Règles à retenir.</strong> • <code>hash_contenu</code> appartient à la <em>version</em>, pas au document. • Une nouvelle version ne remplace jamais l'ancienne. • Une clause peut avoir plusieurs analyses ; la vue <code>V_DERNIERE_ANALYSE</code> donne la plus récente. • Les ids sont générés par Oracle (colonnes IDENTITY) : le LLM ne produit jamais d'identifiant. • Le thème d'une clause (<code>theme</code> : garanties, exclusions, résiliation, franchise, obligations, indemnisation, délai de carence) sert au rapprochement avec le CP.</div>
+
+<h2 id="arbo">6. Arborescence du projet, fichier par fichier</h2>
+<p class="sub">Exactement le contenu du zip <code>etics-toxicite-contrats_squelette.zip</code>. Dossiers en couleur ; à droite, le responsable et sa tâche sur le board Trello. La configuration est remplie, le code est à écrire.</p>
+<table class="tree"><tr><th>Dossier / fichier</th><th>Rôle · responsable</th></tr><tr class="d"><td><code>├── config/</code></td><td>Réglages partagés.</td></tr><tr class="f"><td><code>│   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   └── settings.py</code></td><td>Lit le .env et expose les réglages (Oracle, LLM, dossiers). <span class="b who">Youssef · Tâche 2</span></td></tr><tr class="d"><td><code>├── data/</code></td><td>Données locales (non versionnées, sauf Gold Standard).</td></tr><tr class="d"><td><code>│   ├── gold_standard/</code></td><td>Vérité terrain annotée à la main.</td></tr><tr class="f"><td><code>│   │   └── clauses_annotees.csv</code></td><td>Gold Standard : clauses annotées à la main sur T01 à T06 (OUI/NON). <span class="b who">Imane · Tâche 2</span></td></tr><tr class="d"><td><code>│   ├── raw/</code></td><td>Entrées brutes.</td></tr><tr class="d"><td><code>│   │   └── pdf/</code></td><td>CG déposées en mode corpus (surveillé par le watcher).</td></tr><tr class="f"><td><code>│   │       └── .gitkeep</code></td><td>Fichier vide : permet à Git de garder ce dossier.</td></tr><tr class="d"><td><code>│   ├── staging/</code></td><td>Fichiers intermédiaires.</td></tr><tr class="d"><td><code>│   │   └── text/</code></td><td>Textes propres produits par l&#x27;ingestion.</td></tr><tr class="f"><td><code>│   │       └── .gitkeep</code></td><td>Fichier vide : permet à Git de garder ce dossier.</td></tr><tr class="d"><td><code>│   └── uploads/</code></td><td>PDF déposés via l&#x27;API (CP, CG).</td></tr><tr class="f"><td><code>│       └── .gitkeep</code></td><td>Fichier vide : permet à Git de garder ce dossier.</td></tr><tr class="d"><td><code>├── docs/</code></td><td>Documentation du projet.</td></tr><tr class="d"><td><code>│   ├── architecture/</code></td><td>Référence : architecture.html, MCD, MLD.</td></tr><tr class="d"><td><code>│   │   ├── mcd/</code></td><td>Exports Mocodo.</td></tr><tr class="f"><td><code>│   │   │   ├── MCD.mcd</code></td><td>Source Mocodo du MCD (à coller sur mocodo.net). <span class="b who">Tous</span></td></tr><tr class="f"><td><code>│   │   │   ├── MCD.svg</code></td><td>Image du MCD final. <span class="b who">Tous</span></td></tr><tr class="f"><td><code>│   │   │   └── MCD_mld.html</code></td><td>MLD généré par Mocodo. <span class="b who">Tous</span></td></tr><tr class="f"><td><code>│   │   └── architecture.html</code></td><td>Référence du projet : plan, parcours, critères, MCD, MLD, arborescence. <span class="b who">Tous</span></td></tr><tr class="d"><td><code>│   ├── maquettes/</code></td><td>Maquettes des écrans (Amina · Tâche 1).</td></tr><tr class="f"><td><code>│   │   └── .gitkeep</code></td><td>Fichier vide : permet à Git de garder ce dossier.</td></tr><tr class="f"><td><code>│   ├── contrats_interface.md</code></td><td>Ce que chaque module reçoit et renvoie (signatures figées au Jalon 3). <span class="b who">Tous · Jalon 3</span></td></tr><tr class="f"><td><code>│   ├── corpus.md</code></td><td>Inventaire du corpus réel : assureur, produit, référence, version, source. <span class="b who">Tous · Jalon 1</span></td></tr><tr class="f"><td><code>│   └── criteres_annotation.md</code></td><td>Fiche d&#x27;annotation : quand répondre OUI ou NON à T01…T06. <span class="b who">Imane · Tâche 1</span></td></tr><tr class="d"><td><code>├── frontend/</code></td><td>Application React.</td></tr><tr class="f"><td><code>│   └── README.md</code></td><td>Application React (Vite) : parcours CP → CG → rapport, dashboard, chat. <span class="b who">Amina · Tâches 5 et 6</span></td></tr><tr class="d"><td><code>├── scripts/</code></td><td>Scripts ponctuels de mesure.</td></tr><tr class="f"><td><code>│   └── evaluer_structuration.py</code></td><td>Mesure la structuration sur le corpus réel. <span class="b who">Ayoub · Tâche 7</span></td></tr><tr class="d"><td><code>├── sql/</code></td><td>Toute la structure de la base, versionnée.</td></tr><tr class="d"><td><code>│   ├── analytics/</code></td><td>Requêtes du dashboard.</td></tr><tr class="f"><td><code>│   │   ├── toxicity_by_criterion.sql</code></td><td>Nombre de OUI par critère T01 à T06. <span class="b who">Youssef · Tâche 7</span></td></tr><tr class="f"><td><code>│   │   ├── toxicity_by_insurer.sql</code></td><td>Part de clauses prioritaires par assureur et produit. <span class="b who">Youssef · Tâche 7</span></td></tr><tr class="f"><td><code>│   │   └── toxicity_by_theme.sql</code></td><td>Clauses prioritaires par thème (exclusions, résiliation…). <span class="b who">Youssef · Tâche 7</span></td></tr><tr class="d"><td><code>│   ├── ddl/</code></td><td>Création des 13 tables et 2 vues.</td></tr><tr class="f"><td><code>│   │   ├── create_analyses.sql</code></td><td>ANALYSE_TOXICITE et EVALUER (résultat de chaque critère). <span class="b who">Youssef · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   ├── create_documents.sql</code></td><td>DOCUMENT, DOCUMENT_VERSION, RELATION_DOCUMENT, GARANTIE, SECTION, CLAUSE + index. <span class="b who">Youssef · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   ├── create_rapports.sql</code></td><td>RAPPORT et SELECTIONNER (clauses retenues + statut). <span class="b who">Youssef · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   ├── create_referentiel.sql</code></td><td>Tables ASSUREUR, PRODUIT, CRITERE. <span class="b who">Youssef · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   ├── create_views.sql</code></td><td>Vues V_DERNIERE_ANALYSE et V_SCORE_CLAUSE. <span class="b who">Youssef · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   └── drop_all.sql</code></td><td>Supprime vues et tables dans l&#x27;ordre inverse (développement). <span class="b who">Youssef · Tâche 3</span></td></tr><tr class="d"><td><code>│   └── seed/</code></td><td>Données de départ.</td></tr><tr class="f"><td><code>│       ├── seed_criteres.sql</code></td><td>Les 6 critères T01 à T06 (chargés à chaque init_db). <span class="b who">Youssef · Tâche 3</span></td></tr><tr class="f"><td><code>│       └── seed_samples.sql</code></td><td>Données FICTIVES pour travailler sans LLM (option --seed). <span class="b who">Youssef · Tâche 4</span></td></tr><tr class="d"><td><code>├── src/</code></td><td>Code Python, un dossier par module.</td></tr><tr class="d"><td><code>│   ├── api/</code></td><td>FastAPI.</td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   └── main.py</code></td><td>FastAPI : seule porte d&#x27;entrée du frontend. <span class="b who">Amina · Tâche 4 (+ Driss · Tâche 6 pour /chat)</span></td></tr><tr class="d"><td><code>│   ├── database/</code></td><td>Seul code qui parle à Oracle.</td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   ├── analysis_repository.py</code></td><td>ANALYSE_TOXICITE + EVALUER : INSERT uniquement. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   ├── assureur_repository.py</code></td><td>ASSUREUR : get_or_create par nom. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   ├── clause_repository.py</code></td><td>CLAUSE : insertion, lecture par version, clauses sans analyse. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   ├── connection.py</code></td><td>Connexion Oracle (commit/rollback automatiques). <span class="b who">Youssef · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   ├── document_repository.py</code></td><td>DOCUMENT, DOCUMENT_VERSION, RELATION_DOCUMENT ; recherche d&#x27;une CG. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   ├── garantie_repository.py</code></td><td>GARANTIE : garanties et options d&#x27;un CP. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   ├── init_db.py</code></td><td>Construit le schéma : python -m src.database.init_db [--reset] [--seed]. <span class="b who">Youssef · Tâches 3 et 4</span></td></tr><tr class="f"><td><code>│   │   ├── produit_repository.py</code></td><td>PRODUIT : get_or_create par assureur et nom. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   ├── rapport_repository.py</code></td><td>RAPPORT + SELECTIONNER : création et lecture. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   └── section_repository.py</code></td><td>SECTION : arbre des sections d&#x27;une version. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="d"><td><code>│   ├── ingestion/</code></td><td>PDF → texte par page + hash.</td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   ├── fingerprint.py</code></td><td>Empreinte SHA-256 d&#x27;un fichier (hash_contenu). <span class="b who">Youssef · Tâche 6</span></td></tr><tr class="f"><td><code>│   │   ├── ingest.py</code></td><td>Étape 1 : PDF → texte propre + hash. <span class="b who">Youssef · Tâche 6</span></td></tr><tr class="f"><td><code>│   │   ├── pdf_extractor.py</code></td><td>Texte d&#x27;un PDF page par page ; détection des scans. <span class="b who">Youssef · Tâche 6</span></td></tr><tr class="f"><td><code>│   │   └── text_cleaner.py</code></td><td>Nettoie le texte en gardant les marqueurs [[PAGE n]]. <span class="b who">Youssef · Tâche 6</span></td></tr><tr class="d"><td><code>│   ├── llm/</code></td><td>Client LLM commun.</td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   └── client.py</code></td><td>Client LLM unique partagé par la structuration et la toxicité. <span class="b who">Ayoub · Tâche 1</span></td></tr><tr class="d"><td><code>│   ├── orchestration/</code></td><td>Enchaînement des étapes, LangGraph.</td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   ├── graph.py</code></td><td>Graphe LangGraph qui déclenche les étapes (sans transformer la donnée). <span class="b who">Driss · Tâche 4</span></td></tr><tr class="f"><td><code>│   │   ├── watcher.py</code></td><td>Surveille data/raw/pdf/ et lance process_cg (mode corpus). <span class="b who">Driss · Tâche 4</span></td></tr><tr class="f"><td><code>│   │   └── workflow.py</code></td><td>Le parcours : process_cp, attach_cg, process_cg, generate_report. <span class="b who">Driss · Tâches 1 et 2</span></td></tr><tr class="d"><td><code>│   ├── rag/</code></td><td>ChromaDB, retriever, chatbot.</td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   ├── chatbot.py</code></td><td>Répond à partir des clauses trouvées, en citant référence et page. <span class="b who">Driss · Tâche 6</span></td></tr><tr class="f"><td><code>│   │   ├── indexer.py</code></td><td>Indexe les clauses (depuis Oracle) dans ChromaDB. <span class="b who">Driss · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   └── retriever.py</code></td><td>Les clauses les plus proches d&#x27;une question. <span class="b who">Driss · Tâche 6</span></td></tr><tr class="d"><td><code>│   ├── report/</code></td><td>Clauses pertinentes, score, limites.</td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   ├── matching.py</code></td><td>Clauses pertinentes : APPLICABLE ou POTENTIELLEMENT_APPLICABLE. <span class="b who">Amina · Tâche 2 (+ Driss · Tâche 7)</span></td></tr><tr class="f"><td><code>│   │   └── scoring.py</code></td><td>Score par clause, niveau de risque, section limites, synthèse. <span class="b who">Amina · Tâche 3</span></td></tr><tr class="d"><td><code>│   ├── structuration/</code></td><td>LLM : classer, extraire le CP, découper la CG.</td></tr><tr class="d"><td><code>│   │   ├── prompts/</code></td><td>Prompts versionnés.</td></tr><tr class="f"><td><code>│   │   │   ├── classification_document_v1.txt</code></td><td>Prompt de classification du type de document. <span class="b who">Ayoub · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   │   ├── extraction_cp_v1.txt</code></td><td>Prompt d&#x27;extraction du contrat particulier. <span class="b who">Ayoub · Tâche 4</span></td></tr><tr class="f"><td><code>│   │   │   └── structuration_cg_v1.txt</code></td><td>Prompt de découpage d&#x27;une CG en sections et clauses. <span class="b who">Ayoub · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   ├── doc_type.py</code></td><td>Classe le document reçu : CP, CG, AVENANT, ANNEXE ou NOTICE. <span class="b who">Ayoub · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   ├── extractor.py</code></td><td>Extraction LLM : extract_cp (CP) et extract_structure (CG). <span class="b who">Ayoub · Tâches 4 et 5</span></td></tr><tr class="f"><td><code>│   │   ├── privacy.py</code></td><td>Retire les données personnelles avant tout stockage. <span class="b who">Ayoub · Tâche 6</span></td></tr><tr class="f"><td><code>│   │   ├── schemas.py</code></td><td>Schémas Pydantic : CPExtracted, SectionExtracted, ClauseExtracted. <span class="b who">Ayoub · Tâche 2</span></td></tr><tr class="f"><td><code>│   │   └── validator.py</code></td><td>Contrôles factuels : ce que dit le LLM est-il dans le PDF ? <span class="b who">Ayoub · Tâche 6</span></td></tr><tr class="d"><td><code>│   ├── toxicity/</code></td><td>LLM : critères T01–T06, cache, évaluation.</td></tr><tr class="d"><td><code>│   │   ├── prompts/</code></td><td>Prompts versionnés (la version fait partie du cache).</td></tr><tr class="f"><td><code>│   │   │   └── toxicity_v1.txt</code></td><td>Prompt d&#x27;analyse T01 à T06 avec sortie JSON. <span class="b who">Imane · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   │   ├── cache.py</code></td><td>Règle de réutilisation d&#x27;une analyse (hash + modèle + prompt). <span class="b who">Imane · Tâche 5</span></td></tr><tr class="f"><td><code>│   │   ├── classifier.py</code></td><td>classify_clause (LLM) et analyze_pending (INSERT ANALYSE + EVALUER). <span class="b who">Imane · Tâche 4</span></td></tr><tr class="f"><td><code>│   │   ├── criteria.py</code></td><td>Les 6 critères T01 à T06 (identiques à la table CRITERE). <span class="b who">Imane · Tâche 3</span></td></tr><tr class="f"><td><code>│   │   ├── evaluator.py</code></td><td>Précision, rappel, F1 par critère sur le Gold Standard. <span class="b who">Imane · Tâche 6</span></td></tr><tr class="f"><td><code>│   │   └── schemas.py</code></td><td>ToxicityVerdict : OUI/NON + justification pour chaque critère. <span class="b who">Imane · Tâche 3</span></td></tr><tr class="f"><td><code>│   └── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="d"><td><code>├── tests/</code></td><td>Tests unitaires de chaque module.</td></tr><tr class="f"><td><code>│   ├── __init__.py</code></td><td>Marque le dossier comme package Python.</td></tr><tr class="f"><td><code>│   ├── test_cache.py</code></td><td>Tests de la règle de réutilisation. <span class="b who">Imane · Tâche 5</span></td></tr><tr class="f"><td><code>│   ├── test_database.py</code></td><td>Tests des repositories contre la base locale. <span class="b who">Youssef · Tâche 5</span></td></tr><tr class="f"><td><code>│   ├── test_ingestion.py</code></td><td>Tests du nettoyage, des pages et du hash. <span class="b who">Youssef · Tâche 6</span></td></tr><tr class="f"><td><code>│   ├── test_rag.py</code></td><td>Tests de l&#x27;indexation et de la recherche. <span class="b who">Driss · Tâche 5</span></td></tr><tr class="f"><td><code>│   ├── test_report.py</code></td><td>Tests du rapprochement et du score. <span class="b who">Amina · Tâches 2 et 3</span></td></tr><tr class="f"><td><code>│   ├── test_structuration.py</code></td><td>Tests des schémas et des contrôles factuels. <span class="b who">Ayoub · Tâches 2 et 6</span></td></tr><tr class="f"><td><code>│   ├── test_toxicity.py</code></td><td>Tests du verdict et du score. <span class="b who">Imane · Tâche 3</span></td></tr><tr class="f"><td><code>│   └── test_workflow.py</code></td><td>Tests du parcours avec une base simulée (monkeypatch). <span class="b who">Driss · Tâche 3</span></td></tr><tr class="f"><td><code>├── .env.example</code></td><td>Modèle du fichier de réglages, à copier en .env (jamais commité). <span class="b who">Youssef · Tâche 1</span></td></tr><tr class="f"><td><code>├── .gitignore</code></td><td>Ce que Git n&#x27;envoie jamais : .env, PDF, uploads, caches. <span class="b who">Youssef · Tâche 1</span></td></tr><tr class="f"><td><code>├── docker-compose.yml</code></td><td>Recette d&#x27;Oracle Free 23c : même base pour les 5 membres. <span class="b who">Youssef · Tâche 2</span></td></tr><tr class="f"><td><code>├── pytest.ini</code></td><td>Réglages de pytest (racine du dépôt dans le chemin Python). <span class="b who">Youssef · Tâche 1</span></td></tr><tr class="f"><td><code>├── README.md</code></td><td>Point d&#x27;entrée : arborescence commentée, liens vers le guide et le board. <span class="b who">Youssef · Tâche 1</span></td></tr><tr class="f"><td><code>└── requirements.txt</code></td><td>Bibliothèques Python du socle ; chacun ajoute les siennes. <span class="b who">Youssef · Tâche 1</span></td></tr></table>
+
+<h2 id="docker">7. Base de données Oracle en Docker : la même pour toute l'équipe</h2>
+<div class="card"><strong>Principe.</strong> Ce qui est dans Git : l'infrastructure (<code>docker-compose.yml</code>, <code>.env.example</code>) et la <strong>structure de la base</strong> (<code>sql/ddl/</code>, <code>sql/seed/</code>). Ce qui reste sur chaque machine : le volume Docker avec les données et le fichier <code>.env</code> avec les mots de passe. Après un <code>git pull</code>, chacun reconstruit donc exactement les mêmes tables avec les mêmes commandes.</div>
+<h3>Prérequis</h3><p>Git, Docker Desktop (démarré), Python 3.10 ou plus. Le premier démarrage télécharge l'image (environ 1 Go) et prend 2 à 3 minutes.</p>
+<h3>Installation (une seule fois)</h3>
+<pre><code>git clone https://github.com/ennaguiyoussef/etics-toxicite-contrats.git
+cd etics-toxicite-contrats
+
+python -m venv .venv
+.venv\Scripts\activate            # Windows PowerShell
+# source .venv/bin/activate        # macOS / Linux
+pip install -r requirements.txt
+
+copy .env.example .env            # Windows   (macOS / Linux : cp .env.example .env)
+# puis ouvrir .env et choisir les mots de passe (ils doivent rester identiques dans le fichier)
+
+docker compose up -d              # lance Oracle Free 23c
+docker compose ps                 # attendre le statut "healthy"
+
+python -m src.database.init_db --seed    # crée les 13 tables, les vues, les 6 critères T01 à T06 et des données fictives
+python -m pytest                         # tests unitaires, sans Oracle ni LLM</code></pre>
+<p>Toutes les commandes <code>docker compose</code> se lancent <strong>depuis la racine du projet</strong>, là où se trouve <code>docker-compose.yml</code>.</p>
+<h3>Fichiers qui définissent l'environnement</h3>
+<p><code>docker-compose.yml</code> : l'utilisateur <code>etics</code> est créé automatiquement dans <code>FREEPDB1</code> au premier démarrage, avec les valeurs du <code>.env</code>.</p>
+<pre><code># Oracle Database Free pour le developpement local.
+# Demarrage : docker compose up -d   (attendre le statut &quot;healthy&quot;)
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    ports:
+      - &quot;1521:1521&quot;
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_SYS_PASSWORD:-ChangeMe_123}
+      APP_USER: ${ORACLE_USER:-etics}
+      APP_USER_PASSWORD: ${ORACLE_PASSWORD:-ChangeMe_123}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: [&quot;CMD&quot;, &quot;healthcheck.sh&quot;]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+volumes:
+  oracle-data:</code></pre>
+<p><code>.env.example</code> : modèle à copier en <code>.env</code> (jamais commité).</p>
+<pre><code># Base Oracle (docker-compose.yml)
+ORACLE_USER=etics
+ORACLE_PASSWORD=ChangeMe_123
+ORACLE_DSN=localhost:1521/FREEPDB1
+ORACLE_SYS_PASSWORD=ChangeMe_123
+
+# LLM (a renseigner une fois le fournisseur choisi par l&#x27;equipe)
+LLM_MODEL=
+LLM_API_KEY=
+
+# Dossiers (relatifs a la racine du depot)
+RAW_PDF_DIR=data/raw/pdf
+STAGING_TEXT_DIR=data/staging/text
+UPLOAD_DIR=data/uploads
+CHROMA_DIR=data/chroma</code></pre>
+<h3>Vérifier que tout est identique</h3>
+<p>Connexion SQL Developer ou DBeaver : hôte <code>localhost</code>, port <code>1521</code>, <strong>nom de service</strong> <code>FREEPDB1</code>, utilisateur et mot de passe du <code>.env</code> (rôle par défaut). Puis :</p>
+<pre><code>SELECT table_name FROM user_tables ORDER BY table_name;</code></pre>
+<p>Résultat attendu : 13 tables (<code>ANALYSE_TOXICITE</code>, <code>ASSUREUR</code>, <code>CLAUSE</code>, <code>CRITERE</code>, <code>DOCUMENT</code>, <code>DOCUMENT_VERSION</code>, <code>EVALUER</code>, <code>GARANTIE</code>, <code>PRODUIT</code>, <code>RAPPORT</code>, <code>RELATION_DOCUMENT</code>, <code>SECTION</code>, <code>SELECTIONNER</code>) et les vues <code>V_DERNIERE_ANALYSE</code> et <code>V_SCORE_CLAUSE</code>. La table <code>CRITERE</code> contient 6 lignes.</p>
+<h3>Au quotidien</h3>
+<table><tr><th>Situation</th><th>Commande</th></tr>
+<tr><td>Démarrer / arrêter la base (données conservées)</td><td><code>docker compose up -d</code> / <code>docker compose stop</code></td></tr>
+<tr><td>Après un <code>git pull</code> qui modifie <code>sql/ddl/</code></td><td><code>python -m src.database.init_db --reset --seed</code> (efface les données locales puis recrée le schéma)</td></tr>
+<tr><td>Repartir de zéro (volume Docker compris)</td><td><code>docker compose down -v</code> puis <code>docker compose up -d</code> et <code>init_db --seed</code></td></tr>
+<tr><td>Voir les logs d'Oracle</td><td><code>docker compose logs -f oracle</code></td></tr></table>
+<div class="card warn"><strong>Règle d'équipe.</strong> Ne jamais modifier la base à la main. Toute évolution du schéma se fait dans <code>sql/ddl/</code>, avec la mise à jour de <code>drop_all.sql</code>, du seed et du MLD, <strong>dans la même pull request</strong>. Chaque membre applique ensuite <code>init_db --reset --seed</code>.</div>
+<h3>Erreurs fréquentes</h3>
+<table><tr><th>Message</th><th>Cause et solution</th></tr>
+<tr><td><code>no configuration file provided</code></td><td>Commande lancée hors de la racine du projet. Faire <code>cd</code> vers le dossier du dépôt.</td></tr>
+<tr><td><code>ORA-01017</code> (identifiants invalides)</td><td>Mot de passe du <code>.env</code> différent de celui de l'utilisateur. L'utilisateur est créé une seule fois, au premier démarrage : si le <code>.env</code> a changé depuis, faire <code>docker compose down -v</code> puis relancer.</td></tr>
+<tr><td><code>ORA-01031</code> à la création de la vue</td><td>Droits manquants. <code>docker compose exec oracle sqlplus / as sysdba</code>, puis <code>ALTER SESSION SET CONTAINER = FREEPDB1;</code> et <code>GRANT CREATE VIEW, CREATE SEQUENCE TO etics;</code>.</td></tr>
+<tr><td><code>ORA-12514</code> (service inconnu)</td><td><code>ORACLE_DSN</code> doit se terminer par <code>FREEPDB1</code> (pas <code>XE</code> ni <code>XEPDB1</code>, qui sont l'ancienne image).</td></tr>
+<tr><td>Port 1521 déjà utilisé</td><td>Un ancien conteneur Oracle tourne. <code>docker ps</code>, puis <code>docker stop &lt;nom&gt;</code>.</td></tr>
+<tr><td><code>ORA-00955</code> (nom déjà utilisé)</td><td>Les tables existent déjà : relancer avec <code>--reset</code>.</td></tr>
+<tr><td>Conteneur jamais <em>healthy</em></td><td>Attendre quelques minutes au premier lancement, puis consulter les logs.</td></tr></table>
+
+
+<h2 id="roadmap">8. Feuille de route et répartition</h2>
+<table><tr><th>Phase</th><th>Objectif</th><th>Responsable</th><th>C'est fini quand...</th></tr>
+<tr><td>0 · Fondations</td><td>Valider cette page, figer MCD et critères, installer Docker chez tous.</td><td>Toute l'équipe</td><td>Chacun a la même base et lance les tests.</td></tr>
+<tr><td>1 · Données</td><td>DDL du modèle final, repositories, ingestion (pages + hash), seed des critères, collecte de vrais CP et CG.</td><td>P1</td><td>13 tables créées, ingestion testée sur de vrais PDF.</td></tr>
+<tr><td>2 · Compréhension</td><td>Classification du document, extraction du CP, structuration SECTION → CLAUSE, validateurs.</td><td>P2</td><td>Un CP et une CG réels deviennent des lignes en base, sans clause inventée.</td></tr>
+<tr><td>3 · Détection</td><td>Prompt T01 à T06, <code>classify_clause</code>, cache, Gold Standard, évaluation par critère.</td><td>P3</td><td>F1 mesuré par critère sur le Gold Standard.</td></tr>
+<tr><td>4 · Parcours et RAG</td><td>Workflow complet, watcher ou LangGraph, indexeur, retriever, chatbot.</td><td>P4</td><td>Un CP déposé produit un rapport de bout en bout ; le chatbot cite l'article.</td></tr>
+<tr><td>5 · Rapport et interface</td><td>Rapprochement, score, limites, API, écrans React, dashboard.</td><td>P5</td><td>Un utilisateur dépose un CP et lit son rapport dans le navigateur.</td></tr>
+<tr><td>6 · Intégration et soutenance</td><td>Tests sur de vrais contrats, rapport écrit (chacun son chapitre), slides, deux répétitions.</td><td>Tous</td><td>Démo fluide, rapport relu, chacun présente son module.</td></tr></table>
+<h3>État d'avancement</h3>
+<table><tr><th>Brique</th><th>État</th></tr>
+<tr><td>Architecture, MCD, MLD, critères, guide de setup, squelette du dépôt, board Trello</td><td class="ok">Fait</td></tr>
+<tr><td>Base Oracle construite chez les 5 membres (Youssef Tâches 1 à 3, Jalon 2)</td><td class="todo">À faire</td></tr>
+<tr><td>Appels LLM (extraction, structuration, critères)</td><td class="todo">À faire (P2, P3)</td></tr>
+<tr><td>LangGraph, RAG, interface React, Gold Standard</td><td class="todo">À faire (P4, P5, P3)</td></tr></table>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if(window.mermaid){mermaid.initialize({startOnLoad:true,theme:'default'})}</script>
+</body></html>

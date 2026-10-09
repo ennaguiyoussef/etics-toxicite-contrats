@@ -1,0 +1,8 @@
+-- DOCUMENT, DOCUMENT_VERSION, RELATION_DOCUMENT, GARANTIE, SECTION, CLAUSE + index.
+--
+-- Responsable : Youssef · Tâche 3 (board Trello)
+--
+-- À écrire :
+-- - Guide de setup, étape 5.2
+--
+-- Fichier squelette : rien n'est encore implémenté ici.

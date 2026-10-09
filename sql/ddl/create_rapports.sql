@@ -1,0 +1,8 @@
+-- RAPPORT et SELECTIONNER (clauses retenues + statut).
+--
+-- Responsable : Youssef · Tâche 3 (board Trello)
+--
+-- À écrire :
+-- - Guide de setup, étape 5.4
+--
+-- Fichier squelette : rien n'est encore implémenté ici.

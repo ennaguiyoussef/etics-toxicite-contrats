@@ -1,5 +1,8 @@
--- Remise a zero (developpement uniquement). Les erreurs "n'existe pas" sont ignorees par init_db.
-DROP VIEW V_DERNIERE_ANALYSE;
-DROP TABLE ANALYSES_TOXICITE PURGE;
-DROP TABLE CLAUSES PURGE;
-DROP TABLE CONTRATS PURGE;
+-- Supprime vues et tables dans l'ordre inverse (développement).
+--
+-- Responsable : Youssef · Tâche 3 (board Trello)
+--
+-- À écrire :
+-- - Guide de setup, étape 6.1
+--
+-- Fichier squelette : rien n'est encore implémenté ici.

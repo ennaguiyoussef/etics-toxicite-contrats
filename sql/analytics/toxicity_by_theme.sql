@@ -1,0 +1,8 @@
+-- Clauses prioritaires par thème (exclusions, résiliation…).
+--
+-- Responsable : Youssef · Tâche 7 (board Trello)
+--
+-- À écrire :
+-- - Jointure CLAUSE + V_SCORE_CLAUSE
+--
+-- Fichier squelette : rien n'est encore implémenté ici.

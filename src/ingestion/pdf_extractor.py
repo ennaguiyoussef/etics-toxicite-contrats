@@ -1,17 +1,11 @@
-"""Extraction du texte des PDF (page par page)."""
-from pathlib import Path
+"""
+Texte d'un PDF page par page ; détection des scans.
 
+Responsable : Youssef · Tâche 6 (board Trello)
 
-def extract_pages(pdf_path: Path) -> list[str]:
-    import pdfplumber  # import local : les tests n'ont pas besoin de la librairie
+À écrire :
+- Extraction page par page avec pdfplumber
+- Détecter un PDF scanné (presque pas de texte) → erreur claire
 
-    with pdfplumber.open(str(pdf_path)) as pdf:
-        return [(page.extract_text() or "") for page in pdf.pages]
-
-
-def is_scanned(pages: list[str], min_chars_per_page: int = 40) -> bool:
-    """Un PDF scanne n'a (presque) pas de texte selectionnable : il faudra de l'OCR."""
-    if not pages:
-        return True
-    avg = sum(len(p.strip()) for p in pages) / len(pages)
-    return avg < min_chars_per_page
+Fichier squelette : rien n'est encore implémenté ici.
+"""

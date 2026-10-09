@@ -1,18 +1,11 @@
-"""Verdict produit par le LLM pour une clause (contrat d'interface de l'Etape 3)."""
-from typing import Optional
+"""
+ToxicityVerdict : OUI/NON + justification pour chaque critère.
 
-from pydantic import BaseModel, model_validator
+Responsable : Imane · Tâche 3 (board Trello)
 
-from src.toxicity.criteria import Criterion
+À écrire :
+- Justification obligatoire quand le résultat est OUI
+- Calcul du score = nombre de OUI
 
-
-class ToxicityVerdict(BaseModel):
-    toxique: bool
-    categorie_toxicite: Optional[Criterion] = None
-    raison: str
-
-    @model_validator(mode="after")
-    def _categorie_si_toxique(self):
-        if self.toxique and self.categorie_toxicite is None:
-            raise ValueError("categorie_toxicite obligatoire quand toxique = true")
-        return self
+Fichier squelette : rien n'est encore implémenté ici.
+"""
