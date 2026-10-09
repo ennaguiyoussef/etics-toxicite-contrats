@@ -37,19 +37,34 @@ def run_file(cursor, path: Path, ignore_errors: bool = False) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--reset", action="store_true", help="supprime le schéma avant de le recréer")
+    parser.add_argument("--seed", action="store_true", help="ajoute les données de départ")
     args = parser.parse_args()
 
     with get_connection() as conn:
         cur = conn.cursor()
+
+        # 1. Supprimer (optionnel)
         if args.reset:
             print("-> drop_all.sql")
             run_file(cur, ROOT / "sql/ddl/drop_all.sql", ignore_errors=True)
+
+        # 2. Créer tables, contraintes, index, vues
         for name in DDL_ORDER:
             print(f"-> {name}")
             run_file(cur, ROOT / "sql/ddl" / name)
+
+        # 3. Référentiel obligatoire : les 6 critères T01–T06
         print("-> seed_criteres.sql")
         run_file(cur, ROOT / "sql/seed/seed_criteres.sql")
+
+        # 4. Données de test (optionnel) : en dernier, car EVALUER a besoin de CRITERE
+        if args.seed:
+            print("-> seed_samples.sql")
+            run_file(cur, ROOT / "sql/seed/seed_samples.sql")
+
     print("Schéma prêt : 13 tables, 2 vues, 6 critères.")
+    if args.seed:
+        print("Données de test chargées : 22 clauses, 19 analyses.")
 
 
 if __name__ == "__main__":
