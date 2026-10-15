@@ -10,3 +10,9 @@ Responsable : Ayoub · Tâche 2 (board Trello)
 
 Fichier squelette : rien n'est encore implémenté ici.
 """
+
+
+from pydantic import BaseModel
+
+class CPExtracted(BaseModel):
+    nom:Feild("jiliya ")
