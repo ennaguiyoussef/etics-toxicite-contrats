@@ -137,6 +137,7 @@ etics-toxicite-contrats/
 │   ├── test_cache.py                                     # Tests de la règle de réutilisation.  [Imane · Tâche 5]
 │   ├── test_database.py                                  # Tests des repositories contre la base locale.  [Youssef · Tâche 5]
 │   ├── test_ingestion.py                                 # Tests du nettoyage, des pages et du hash.  [Youssef · Tâche 6]
+│   ├── test_llm.py                                       # Test de robustesse du client LLM : 10 appels consécutifs avec sortie JSON validée par Pydantic.  [Ayoub · Tâche 1]
 │   ├── test_rag.py                                       # Tests de l'indexation et de la recherche.  [Driss · Tâche 5]
 │   ├── test_report.py                                    # Tests du rapprochement et du score.  [Amina · Tâches 2 et 3]
 │   ├── test_structuration.py                             # Tests des schémas et des contrôles factuels.  [Ayoub · Tâches 2 et 6]
