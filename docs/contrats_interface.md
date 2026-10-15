@@ -60,3 +60,14 @@ Un OUI sans justification → `ValueError`.
 | `get_dernier_rapport(conn, id_version_cp)` | `dict` + liste des clauses sélectionnées avec statut, motif et dernière analyse, ou `None` | API GET /rapport (Amina) |
 
 `selections` = `[(id_clause, "APPLICABLE", "motif"), …]`
+
+
+## Interface LLM : `src.llm.client.LLMClient`
+
+La fonction `ask_json(prompt: str, schema: Type[BaseModel])` est le point d'entrée unique pour interagir avec le LLM (NVIDIA/DeepSeek) dans tout le projet.
+
+**Fonctionnement (Tâche 1) :**
+1. **Entrée :** Reçoit un texte (`prompt`) et une classe Pydantic (`schema`).
+2. **Exécution :** Force le LLM à formater sa réponse en JSON et injecte le schéma attendu.
+3. **Validation :** Utilise Pydantic pour s'assurer que les clés et les types de données sont corrects.
+4. **Tolérance aux pannes :** En cas d'erreur de formatage du LLM, la fonction effectue automatiquement une seconde tentative avant d'échouer (retourne `None`).
