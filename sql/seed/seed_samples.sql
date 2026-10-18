@@ -628,3 +628,26 @@ FROM ANALYSE_TOXICITE a
 JOIN CLAUSE cl ON cl.id_clause = a.id_clause
 CROSS JOIN CRITERE c
 WHERE cl.reference = 'SAN-AUTO TIV-18' AND a.modele = 'seed';
+
+INSERT INTO ASSUREUR (nom_assureur) VALUES ('Atlas Assurances');
+
+INSERT INTO PRODUIT (nom_produit, famille, id_assureur)
+SELECT 'Atlas Auto', 'auto', id_assureur
+FROM ASSUREUR WHERE nom_assureur = 'Atlas Assurances';
+
+INSERT INTO PRODUIT (nom_produit, famille, id_assureur)
+SELECT 'Atlas Habitation', 'habitation', id_assureur
+FROM ASSUREUR WHERE nom_assureur = 'Atlas Assurances';
+
+INSERT INTO DOCUMENT (type_document, reference, id_produit)
+SELECT 'CG', 'ATLAS-AUTO-CG', p.id_produit
+FROM PRODUIT p JOIN ASSUREUR a ON a.id_assureur = p.id_assureur
+WHERE a.nom_assureur = 'Atlas Assurances' AND p.nom_produit = 'Atlas Auto';
+
+INSERT INTO DOCUMENT_VERSION (numero_version, date_effet, hash_contenu, id_document)
+SELECT '2025', DATE '2025-01-01', 'HASH_2025', id_document
+FROM DOCUMENT WHERE type_document = 'CG' AND reference = 'ATLAS-AUTO-CG';
+
+INSERT INTO DOCUMENT_VERSION (numero_version, date_effet, hash_contenu, id_document)
+SELECT '2026', DATE '2026-01-01', 'HASH_2026', id_document
+FROM DOCUMENT WHERE type_document = 'CG' AND reference = 'ATLAS-AUTO-CG';

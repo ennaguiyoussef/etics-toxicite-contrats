@@ -71,3 +71,129 @@ La fonction `ask_json(prompt: str, schema: Type[BaseModel])` est le point d'entr
 2. **Exécution :** Force le LLM à formater sa réponse en JSON et injecte le schéma attendu.
 3. **Validation :** Utilise Pydantic pour s'assurer que les clés et les types de données sont corrects.
 4. **Tolérance aux pannes :** En cas d'erreur de formatage du LLM, la fonction effectue automatiquement une seconde tentative avant d'échouer (retourne `None`).
+
+
+
+## Orchestration — `src/orchestration/workflow.py` - Amina
+
+
+### Rôle du module
+
+`workflow.py` enchaîne les étapes du diagramme de séquence (`architecture.html`, §2).
+
+Il ne contient ni SQL, ni prompt, ni calcul de score : il appelle les fonctions des autres modules pour coordonner le parcours.
+
+### Fonctions du parcours
+
+| Signature | Renvoie | Rôle |
+|---|---|---|
+| `process_cp(pdf_path)` | `ResultatParcours` (`rapport` ou `cg_requise`) | Un CP → un rapport ou une demande de CG. |
+| `attach_cg(id_version_cp, pdf_path, *, reference_attendue=None, version_attendue=None)` | `ResultatParcours` (`rapport`) | L'utilisateur dépose la CG demandée → rapport. |
+| `process_cg(pdf_path, *, identite=None)` | `ResultatParcours` (`cg_analysee`) | Analyser une CG seule, sans CP (mode corpus). |
+| `generate_report(id_version_cp, *, cg_incertaine=True)` | `int` (`id_rapport`) | Générer le rapport une fois la CG reliée au CP. |
+| `choose_cg(id_version_cp, id_version_cg)` | `ResultatParcours` (`rapport`) | Générer le rapport après le choix manuel d'une CG déjà en base. |
+| `find_cg_for_cp(conn, id_produit, reference=None, numero_version=None)` | `RechercheCG` | Rechercher la CG d'un CP dans Oracle (Tâche 2, interne). |
+
+### Recherche et choix de la CG
+
+Après extraction du CP, le workflow recherche sa CG dans Oracle. Trois cas sont possibles :
+
+#### Cas (a) — CG trouvée et analyse réutilisable
+
+- Le rapport est généré sans nouvel appel au LLM.
+- `cas_cg = REUTILISABLE`.
+
+#### Cas (b) — CG trouvée, mais analyse absente ou obsolète
+
+- Les clauses sont analysées.
+- Le rapport est ensuite généré.
+- `cas_cg = A_REANALYSER`.
+
+#### Cas (c) — CG introuvable ou correspondance insuffisamment fiable
+
+- Le workflow renvoie `cg_requise`.
+- La réponse contient les candidats possibles pour un choix manuel.
+- La liste des candidats est vide si le produit ne possède aucune CG en base.
+
+### Réponse `cg_requise`
+
+La réponse contient les champs suivants :
+
+| Champ | Description |
+|---|---|
+| `motif` | Raison pour laquelle le workflow ne peut pas sélectionner automatiquement la CG. |
+| `candidats` | Liste des CG proposées à l'utilisateur pour un choix manuel. |
+| `attendu` | Informations sur la CG annoncée par le CP : `assureur`, `produit`, `reference_cg`, `version_cg`. |
+
+#### Valeurs possibles de `motif`
+
+- `cg_introuvable` : le produit ne possède aucune CG en base.
+- `plusieurs_candidates` : plusieurs CG correspondent et nécessitent un choix manuel.
+- `aucune_correspondance_fiable` : des CG existent pour ce produit, mais aucune ne correspond suffisamment aux informations du CP.
+- `cg_non_structuree` : la CG existe en base, mais ses clauses ne sont pas enregistrées. Le PDF doit être redéposé.
+
+#### Règles complémentaires
+
+- `deja_traite = true` si le même PDF a déjà été traité et que son rapport existe. Le workflow renvoie le rapport existant sans recommencer le traitement.
+- Une CG appartenant à un autre assureur ou à un autre produit est toujours refusée.
+- Un CP ne peut avoir qu'une seule CG liée. Le comportement actuel refuse l'ajout d'une autre CG si une relation existe déjà.
+- Le format définitif du JSON de l'API est décidé par Driss. Il pourra reprendre les champs `statut` (`rapport` ou `cg_requise`), `cas_cg`, `motif`, `candidats`, `attendu` et `id_rapport`.
+
+### Contrats entre modules
+
+Les appels sont effectués sous la forme `module.fonction(...)`.
+
+Les noms et signatures ci-dessous sont des propositions d'interface. Ils peuvent être modifiés d'un commun accord, à condition de figer les contrats avant l'intégration.
+
+#### A. Fonctions déjà prévues dans les cartes
+
+| Responsable | Fonction | Entrée → sortie attendue | Utilisation |
+|---|---|---|---|
+| Ayoub (T4) | `extractor.extract_cp(texte)` | Texte du CP → `assureur`, `produit`, `reference_cg`, `version_cg`, `garanties`, `options` (listes de libellés). | Identifier le produit et rechercher la bonne CG. |
+| Ayoub (T5) | `extractor.extract_structure(texte)` | Texte de la CG → liste de sections structurées. | Enregistrer la structure de la CG en base. |
+| Imane (T4) | `classifier.analyze_pending(id_version_cg)` | ID de la version CG → aucune valeur de retour attendue. | Analyser les clauses dont l'analyse est absente ou doit être actualisée. |
+
+##### Format attendu de `extract_structure(texte)`
+
+- Chaque section contient :
+  - `titre`
+  - `niveau`
+  - `ordre`
+  - `page_debut`
+  - `page_fin`
+  - `clauses`
+  - `sous_sections`
+
+- Chaque clause contient :
+  - `texte`
+  - `theme`
+  - `ordre`
+  - `reference`
+
+#### B. Fonctions proposées pour compléter les cartes
+
+| Responsable | Fonction proposée | Entrée → sortie attendue | Utilisation |
+|---|---|---|---|
+| Youssef (T6) | `ingest.ingest_pdf(pdf_path)` | Chemin du PDF → `{"texte", "hash_contenu"}`. | Extraire le texte et identifier les documents déjà connus. |
+| Ayoub (T3) | `doc_type.detect_document_type(texte)` | Texte → `{"type_document", "confiance"}`. | Vérifier qu'une CG n'est pas déposée à la place d'un CP, et inversement. |
+| Ayoub (T6) | `validator.validate_cp(cp, texte)` | Extraction du CP et texte original → aucune valeur si valide, sinon exception ou liste de problèmes. | Vérifier la cohérence entre extraction et PDF avant insertion en base. |
+| Ayoub (T6) | `validator.validate_structure(sections, texte)` | Structure extraite et texte original → aucune valeur si valide, sinon exception ou liste de problèmes. | Empêcher l'enregistrement d'une structure incorrecte. |
+| Ayoub (T6) | `privacy.remove_personal_data(texte)` | Texte du CP → texte anonymisé ou débarrassé des données personnelles. | Empêcher l'envoi de données personnelles au LLM. |
+| Imane (T5) | `cache.is_cg_reusable(conn, id_version_cg)` | Connexion et ID de version CG → `bool`. | Retourner `True` si toutes les clauses disposent d'une analyse correspondant au même hash, au même modèle et à la même version du prompt. |
+| Driss (T2, rapprochement) | `matching.select_clauses(conn, id_version_cp, id_version_cg)` | Connexion et IDs des versions CP et CG → `[(id_clause, statut, motif)]`. | Déterminer les clauses à inclure dans le rapport. |
+| Driss (T3, score) | `scoring.build_report(conn, id_version_cp, id_version_cg, selections, ...)` | Données du CP, de la CG et sélections → `{"niveau_risque", "synthese", "limites"}`. | Construire le contenu du rapport. |
+
+#### C. Fonctions supplémentaires à valider
+
+| Responsable | Fonction proposée | Entrée → sortie attendue | Objectif / alternative |
+|---|---|---|---|
+| Ayoub | `extractor.extract_cg_identity(texte)` | Texte de la CG → `assureur`, `produit`, `reference`, `numero_version`. | Vérifier l'identité de la CG. Alternative : intégrer ces champs à `extract_structure`. |
+| Ayoub | `validator.validate_cg_identity(identite, texte)` | Identité attendue et texte → validation ou erreur. | Vérifier la cohérence de l'identité. Alternative : intégrer le contrôle à `validate_structure`. |
+| Youssef | `document_repository.get_version(conn, id_version)` | Connexion et ID de version → dictionnaire contenant les mêmes colonnes que `find_version_by_hash`, ou `None`. | Permettre à `attach_cg` de retrouver le produit du CP à partir de son ID. Aucune alternative identifiée pour le moment. |
+| Driss (T3, score) | Ajouter `cg_incertaine` à `scoring.build_report(...)`. | Paramètre booléen supplémentaire. | Permettre au module de scoring d'intégrer l'incertitude dans les limites du rapport. Alternative : le workflow ajoute lui-même cette mention aux limites renvoyées. |
+
+### Décisions à valider
+
+1. CP sans référence ni version, produit à une seule CG : la retenir « non confirmée » (actuel) ou demander confirmation.
+2. Choix manuel : `choose_cg` parmi les `candidats` (route à décider), ou dépôt du PDF obligatoire.
+3. Un CP a une seule CG : refus si une autre est déjà liée (actuel).
