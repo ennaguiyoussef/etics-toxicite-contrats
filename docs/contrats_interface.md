@@ -64,14 +64,15 @@ Un OUI sans justification → `ValueError`.
 
 ## Interface LLM : `src.llm.client.LLMClient`
 
-La fonction `ask_json(prompt: str, schema: Type[BaseModel])` est le point d'entrée unique pour interagir avec le LLM (NVIDIA/DeepSeek) dans tout le projet.
+La fonction `ask_json(prompt: str, schema: Type[BaseModel])` est le point d'entrée unique pour interagir avec le LLM dans tout le projet.
+
+Le fournisseur et le modèle sont configurables dans le fichier `.env`. La configuration actuellement utilisée est Mistral Large via l'API NVIDIA.
 
 **Fonctionnement (Tâche 1) :**
 1. **Entrée :** Reçoit un texte (`prompt`) et une classe Pydantic (`schema`).
 2. **Exécution :** Force le LLM à formater sa réponse en JSON et injecte le schéma attendu.
 3. **Validation :** Utilise Pydantic pour s'assurer que les clés et les types de données sont corrects.
 4. **Tolérance aux pannes :** En cas d'erreur de formatage du LLM, la fonction effectue automatiquement une seconde tentative avant d'échouer (retourne `None`).
-
 
 
 ## Orchestration — `src/orchestration/workflow.py` - Amina
@@ -175,13 +176,20 @@ Les noms et signatures ci-dessous sont des propositions d'interface. Ils peuvent
 | Responsable | Fonction proposée | Entrée → sortie attendue | Utilisation |
 |---|---|---|---|
 | Youssef (T6) | `ingest.ingest_pdf(pdf_path)` | Chemin du PDF → `{"texte", "hash_contenu"}`. | Extraire le texte et identifier les documents déjà connus. |
-| Ayoub (T3) | `doc_type.detect_document_type(texte)` | Texte → `{"type_document", "confiance"}`. | Vérifier qu'une CG n'est pas déposée à la place d'un CP, et inversement. |
+| Ayoub (T3) | `doc_type.detect_document_type(texte, type_attendu=None)` | Texte extrait du document et type attendu facultatif → `{"type_document", "confiance"}`. | Classifier le document et vérifier qu'une CG n'est pas déposée à la place d'un CP, et inversement. |
 | Ayoub (T6) | `validator.validate_cp(cp, texte)` | Extraction du CP et texte original → aucune valeur si valide, sinon exception ou liste de problèmes. | Vérifier la cohérence entre extraction et PDF avant insertion en base. |
 | Ayoub (T6) | `validator.validate_structure(sections, texte)` | Structure extraite et texte original → aucune valeur si valide, sinon exception ou liste de problèmes. | Empêcher l'enregistrement d'une structure incorrecte. |
 | Ayoub (T6) | `privacy.remove_personal_data(texte)` | Texte du CP → texte anonymisé ou débarrassé des données personnelles. | Empêcher l'envoi de données personnelles au LLM. |
 | Imane (T5) | `cache.is_cg_reusable(conn, id_version_cg)` | Connexion et ID de version CG → `bool`. | Retourner `True` si toutes les clauses disposent d'une analyse correspondant au même hash, au même modèle et à la même version du prompt. |
 | Driss (T2, rapprochement) | `matching.select_clauses(conn, id_version_cp, id_version_cg)` | Connexion et IDs des versions CP et CG → `[(id_clause, statut, motif)]`. | Déterminer les clauses à inclure dans le rapport. |
 | Driss (T3, score) | `scoring.build_report(conn, id_version_cp, id_version_cg, selections, ...)` | Données du CP, de la CG et sélections → `{"niveau_risque", "synthese", "limites"}`. | Construire le contenu du rapport. |
+
+**Précision concernant T3 — `detect_document_type` :**
+
+- La fonction reçoit le texte déjà extrait du document. L'extraction du texte des deux premières pages est effectuée en amont.
+- `type_attendu` est un paramètre facultatif. Lorsqu'il est renseigné, il permet de vérifier que le type détecté correspond au type attendu.
+- Les types de documents autorisés sont `CP`, `CG`, `AVENANT`, `ANNEXE` et `NOTICE`.
+- La fonction renvoie le type détecté et le niveau de confiance. Une erreur est levée si la confiance est insuffisante ou si le type attendu ne correspond pas au type détecté.
 
 #### C. Fonctions supplémentaires à valider
 
@@ -270,9 +278,19 @@ Les schémas sont définis dans `src/structuration/schemas.py`.
 
 Les tests correspondants sont dans `tests/test_structuration.py`.
 
-Résultat des tests : **7 tests réussis** (`7 passed`), couvrant :
+**Résultats des tests :**
+- **7 tests** pour les schémas Pydantic (Tâche 2).
+- **10 cas de test** pour la classification des types de documents (Tâche 3).
+- **Total : 17 tests réussis** (`17 passed`).
+
+Les tests couvrent notamment :
 - La validation des données CP, sections et clauses.
 - Le rejet d'un thème non autorisé.
 - Le rejet d'une plage de pages invalide.
 - Le rejet des champs supplémentaires.
 - L'acceptation de toutes les valeurs autorisées de `ClauseTheme`.
+- La classification des cinq types de documents autorisés.
+- Le rejet d'une confiance insuffisante.
+- Le rejet d'un type de document inattendu.
+- La gestion des erreurs du LLM.
+- Le rejet d'un texte vide et d'un type attendu invalide.

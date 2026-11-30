@@ -9,6 +9,12 @@ from src.structuration.schemas import (
     ClauseTheme,
 )
 
+from src.structuration import doc_type
+
+
+# =====================================================
+# Tâche 2 : Tests des schémas Pydantic
+# =====================================================
 
 def test_cp_extracted_valid():
     cp = CPExtracted(
@@ -115,3 +121,125 @@ def test_all_clause_themes_are_valid():
             ordre=1,
         )
         assert clause.theme.value == theme
+
+
+# =====================================================
+# Tâche 3 : Tests de classification des documents
+# =====================================================
+
+@pytest.mark.parametrize(
+    "type_document",
+    ["CP", "CG", "AVENANT", "ANNEXE", "NOTICE"],
+)
+def test_document_type_valid(type_document, monkeypatch):
+
+    resultat_attendu = doc_type.DocumentTypeResult(
+        type_document=type_document,
+        confiance=0.95,
+    )
+
+    class FakeLLMClient:
+        def ask_json(self, prompt, schema):
+            assert schema == doc_type.DocumentTypeResult
+            return resultat_attendu
+
+    monkeypatch.setattr(
+        doc_type,
+        "LLMClient",
+        FakeLLMClient,
+    )
+
+    resultat = doc_type.detect_document_type(
+        "Texte de test du document.",
+        type_attendu=type_document,
+    )
+
+    assert resultat["type_document"] == type_document
+    assert resultat["confiance"] == 0.95
+
+
+def test_document_type_low_confidence(monkeypatch):
+
+    class FakeLLMClient:
+        def ask_json(self, prompt, schema):
+            return doc_type.DocumentTypeResult(
+                type_document="CP",
+                confiance=0.50,
+            )
+
+    monkeypatch.setattr(
+        doc_type,
+        "LLMClient",
+        FakeLLMClient,
+    )
+
+    with pytest.raises(
+        doc_type.DocumentTypeError,
+        match="incertaine",
+    ):
+        doc_type.detect_document_type("Texte de test.")
+
+
+def test_document_type_unexpected(monkeypatch):
+
+    class FakeLLMClient:
+        def ask_json(self, prompt, schema):
+            return doc_type.DocumentTypeResult(
+                type_document="CG",
+                confiance=0.95,
+            )
+
+    monkeypatch.setattr(
+        doc_type,
+        "LLMClient",
+        FakeLLMClient,
+    )
+
+    with pytest.raises(
+        doc_type.DocumentTypeError,
+        match="inattendu",
+    ):
+        doc_type.detect_document_type(
+            "Texte de test.",
+            type_attendu="CP",
+        )
+
+
+def test_document_type_llm_failure(monkeypatch):
+
+    class FakeLLMClient:
+        def ask_json(self, prompt, schema):
+            return None
+
+    monkeypatch.setattr(
+        doc_type,
+        "LLMClient",
+        FakeLLMClient,
+    )
+
+    with pytest.raises(
+        doc_type.DocumentTypeError,
+        match="Échec",
+    ):
+        doc_type.detect_document_type("Texte de test.")
+
+
+def test_document_type_empty_text():
+
+    with pytest.raises(
+        doc_type.DocumentTypeError,
+        match="vide",
+    ):
+        doc_type.detect_document_type("   ")
+
+
+def test_document_type_invalid_expected_type():
+
+    with pytest.raises(
+        doc_type.DocumentTypeError,
+        match="invalide",
+    ):
+        doc_type.detect_document_type(
+            "Texte de test.",
+            type_attendu="FACTURE",
+        )
