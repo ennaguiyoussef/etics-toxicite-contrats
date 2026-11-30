@@ -197,3 +197,82 @@ Les noms et signatures ci-dessous sont des propositions d'interface. Ils peuvent
 1. CP sans référence ni version, produit à une seule CG : la retenir « non confirmée » (actuel) ou demander confirmation.
 2. Choix manuel : `choose_cg` parmi les `candidats` (route à décider), ou dépôt du PDF obligatoire.
 3. Un CP a une seule CG : refus si une autre est déjà liée (actuel).
+
+
+## Structuration des contrats — `src.structuration.schemas` (Ayoub · Tâche 2)
+
+### Objectif
+
+Définir les schémas Pydantic qui encadrent les données extraites par le LLM à partir des Conditions Particulières (CP) et des Conditions Générales (CG).
+
+Les schémas constituent le contrat de sortie attendu par les fonctions d'extraction. Ils garantissent la validation des types, des champs et des valeurs autorisées.
+
+### 1. `CPExtracted`
+
+Représente les informations extraites des Conditions Particulières.
+
+| Champ | Type | Description |
+|---|---|---|
+| `assureur` | `str` | Nom de l'assureur. |
+| `produit` | `str` | Nom du produit d'assurance. |
+| `reference_cg` | `str \| None` | Référence des Conditions Générales associées. |
+| `version_cg` | `str \| None` | Numéro de version des Conditions Générales. |
+| `garanties` | `list[str]` | Liste des libellés des garanties. |
+| `options` | `list[str]` | Liste des libellés des options. |
+
+### 2. `SectionExtracted`
+
+Représente une section ou une sous-section extraite des Conditions Générales.
+
+| Champ | Type | Description |
+|---|---|---|
+| `titre` | `str \| None` | Titre de la section. |
+| `niveau` | `int` | Niveau hiérarchique (valeur par défaut : `1`). |
+| `ordre` | `int` | Ordre de la section dans le document. |
+| `page_debut` | `int \| None` | Première page de la section. |
+| `page_fin` | `int \| None` | Dernière page de la section. |
+| `sous_sections` | `list[SectionExtracted]` | Liste récursive des sous-sections. |
+
+Les pages sont validées lorsque les deux valeurs sont renseignées : `page_fin` doit être supérieure ou égale à `page_debut`.
+
+### 3. `ClauseExtracted`
+
+Représente une clause extraite d'une section des Conditions Générales.
+
+| Champ | Type | Description |
+|---|---|---|
+| `reference` | `str \| None` | Référence de la clause. |
+| `texte` | `str` | Texte intégral de la clause. |
+| `theme` | `ClauseTheme` | Thème appartenant à la liste fermée définie par `ck_clause_theme`. |
+| `ordre` | `int` | Ordre de la clause dans sa section. |
+
+Valeurs autorisées pour `theme` :
+
+- `garanties`
+- `exclusions`
+- `resiliation`
+- `franchise`
+- `obligations`
+- `indemnisation`
+- `delai_de_carence`
+- `autre`
+
+### Règles communes
+
+- Les schémas héritent de `StrictSchema`, qui interdit les champs supplémentaires (`extra="forbid"`).
+- Aucun identifiant Oracle (`id_document`, `id_version`, `id_section`, `id_clause`, etc.) n'est généré par le LLM. Ces identifiants sont générés par Oracle.
+- Les données personnelles ne font pas partie des champs des schémas d'extraction.
+- Les garanties et les options sont représentées par des listes de libellés. Leur insertion en base utilise respectivement les types `GARANTIE` et `OPTION` de la table `GARANTIE`.
+
+### Validation et tests
+
+Les schémas sont définis dans `src/structuration/schemas.py`.
+
+Les tests correspondants sont dans `tests/test_structuration.py`.
+
+Résultat des tests : **7 tests réussis** (`7 passed`), couvrant :
+- La validation des données CP, sections et clauses.
+- Le rejet d'un thème non autorisé.
+- Le rejet d'une plage de pages invalide.
+- Le rejet des champs supplémentaires.
+- L'acceptation de toutes les valeurs autorisées de `ClauseTheme`.
