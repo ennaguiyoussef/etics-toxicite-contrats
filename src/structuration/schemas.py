@@ -30,16 +30,26 @@ class CPExtracted(StrictSchema):
     options: list[str] = Field(default_factory=list)
 
 
+class CGIdentityExtracted(StrictSchema):
+    assureur: str = Field(min_length=1)
+    produit: str = Field(min_length=1)
+    reference: str | None = None
+    numero_version: str | None = None
+
 class SectionExtracted(StrictSchema):
     titre: str | None = None
     niveau: int = Field(default=1, ge=1)
     ordre: int = Field(ge=0)
     page_debut: int | None = Field(default=None, ge=1)
     page_fin: int | None = Field(default=None, ge=1)
-    sous_sections: list["SectionExtracted"] = Field(
+
+    clauses: list["ClauseExtracted"] = Field(
         default_factory=list
     )
 
+    sous_sections: list["SectionExtracted"] = Field(
+        default_factory=list
+    )
     @model_validator(mode="after")
     def validate_pages(self):
         if (
@@ -56,3 +66,8 @@ class ClauseExtracted(StrictSchema):
     texte: str = Field(min_length=1)
     theme: ClauseTheme
     ordre: int = Field(ge=0)
+
+class StructureExtracted(StrictSchema):
+    sections: list[SectionExtracted] = Field(
+        default_factory=list
+    )
