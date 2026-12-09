@@ -12,6 +12,7 @@ from src.structuration.schemas import (
 
 from src.structuration import doc_type
 from src.structuration import privacy
+from src.structuration.privacy import remove_personal_data
 from src.structuration import extractor
 
 from src.structuration.validator import (
@@ -19,6 +20,21 @@ from src.structuration.validator import (
     validate_cg_identity,
     validate_structure,
 )
+
+
+# =====================================================
+# Fixture : isolation des checkpoints
+# =====================================================
+
+@pytest.fixture(autouse=True)
+def checkpoints_isoles(tmp_path, monkeypatch):
+    """Chaque test écrit ses checkpoints dans un dossier temporaire."""
+    monkeypatch.setenv(
+        "CG_CHECKPOINT_DIR",
+        str(tmp_path / "checkpoints"),
+    )
+
+
 # =====================================================
 # Tâche 2 : Tests des schémas Pydantic
 # =====================================================
@@ -608,14 +624,18 @@ def test_extract_structure_multiple_chunks(monkeypatch):
             numero = len(appels)
 
             if numero == 1:
-                assert "CONTEXTE DE LA PARTIE PRÉCÉDENTE" not in prompt
+                # Premier chunk : aucun contexte injecté.
+                assert "aucun texte à extraire" not in prompt
                 assert "[[PAGE 1]]" in prompt
                 assert "[[PAGE 4]]" in prompt
             else:
-                assert "CONTEXTE DE LA PARTIE PRÉCÉDENTE" in prompt
-                assert "[[PAGE 1]]" in prompt
+                # Le contexte ne contient plus que les titres.
+                assert "aucun texte à extraire" in prompt
+                assert "niveau 1 : Section 1" in prompt
                 assert "[[PAGE 5]]" in prompt
-                assert "Ne reproduis aucune clause" in prompt
+                # Le texte des pages précédentes n'est pas renvoyé.
+                assert "Contenu page 1" not in prompt
+                assert "Contenu page 4" not in prompt
 
             return StructureExtracted(
                 sections=[
@@ -732,6 +752,7 @@ def test_remove_personal_data_invalid_input():
     with pytest.raises(TypeError):
         privacy.remove_personal_data(None)
 
+
 # =====================================================
 # Tâche 4/5/6 : Tests de l'identité des CG
 # =====================================================
@@ -834,3 +855,198 @@ def test_extract_cg_identity_llm_failure(monkeypatch):
             "AXA Conditions Générales Assurance automobile"
         )
 
+
+def test_remove_personal_data_free_text_name_and_address():
+    texte = (
+        "Le souscripteur Ahmed Test habite "
+        "au 12 rue Exemple."
+    )
+
+    resultat = remove_personal_data(texte)
+
+    assert "Ahmed Test" not in resultat
+    assert "12 rue Exemple" not in resultat
+
+
+def test_remove_personal_data_preserves_insurance_references():
+    texte = (
+        "Référence contrat : AUTO-2025-12345\n"
+        "Assureur : AXA\n"
+        "Produit : Assurance automobile"
+    )
+
+    resultat = remove_personal_data(texte)
+
+    assert "AUTO-2025-12345" in resultat
+    assert "AXA" in resultat
+    assert "Assurance automobile" in resultat
+
+
+# =====================================================
+# Tâche 5 : Tests de fusion des sections (chunks)
+# =====================================================
+
+def test_fusionner_sections_consecutives_et_doublons():
+    sections = [
+        SectionExtracted(
+            titre="3. Garanties",
+            niveau=1,
+            ordre=0,
+            page_debut=11,
+            page_fin=12,
+            clauses=[
+                ClauseExtracted(
+                    texte="Clause A",
+                    theme="garanties",
+                    ordre=5,
+                ),
+            ],
+        ),
+        SectionExtracted(
+            titre="3.  GARANTIES",
+            niveau=1,
+            ordre=0,
+            page_debut=13,
+            page_fin=14,
+            clauses=[
+                ClauseExtracted(
+                    texte="Clause A",
+                    theme="garanties",
+                    ordre=0,
+                ),
+                ClauseExtracted(
+                    texte="Clause B",
+                    theme="exclusions",
+                    ordre=0,
+                ),
+            ],
+        ),
+    ]
+
+    resultat = extractor._fusionner(sections)
+
+    assert len(resultat) == 1
+    assert resultat[0].page_debut == 11
+    assert resultat[0].page_fin == 14
+    assert [c.texte for c in resultat[0].clauses] == [
+        "Clause A",
+        "Clause B",
+    ]
+    assert [c.ordre for c in resultat[0].clauses] == [0, 1]
+def test_normaliser_themes_corrige_theme_inconnu_et_texte_manquant():
+    from src.llm.client import _normaliser_themes
+
+    donnees = {
+        "sections": [
+            {
+                "titre": "S",
+                "clauses": [
+                    {"texte": "A", "theme": "sanctions", "ordre": 0},
+                    {"theme": "garanties", "ordre": 1},
+                    {"texte": "C", "theme": "Garanties", "ordre": 2},
+                    {"texte": "D", "theme": "inconnu", "ordre": 3},
+                ],
+                "sous_sections": [],
+            }
+        ]
+    }
+
+    resultat = _normaliser_themes(donnees)
+    clauses = resultat["sections"][0]["clauses"]
+
+    assert [c["texte"] for c in clauses] == ["A", "C", "D"]
+    assert clauses[0]["theme"] == "obligations"
+    assert clauses[1]["theme"] == "garanties"
+    assert clauses[2]["theme"] == "autre"
+def test_extract_structure_repli_en_deux_moities(monkeypatch):
+
+    appels = []
+
+    class FakeLLMClient:
+        def ask_json(self, prompt, schema):
+            appels.append(prompt)
+
+            # Le chunk de deux pages échoue ; chaque page seule réussit.
+            if "[[PAGE 1]]" in prompt and "[[PAGE 2]]" in prompt:
+                return None
+
+            numero = 1 if "[[PAGE 1]]" in prompt else 2
+
+            return StructureExtracted(
+                sections=[
+                    SectionExtracted(
+                        titre=f"Section {numero}",
+                        ordre=0,
+                        page_debut=numero,
+                        page_fin=numero,
+                    )
+                ]
+            )
+
+    monkeypatch.setattr(
+        extractor,
+        "LLMClient",
+        FakeLLMClient,
+    )
+
+    resultat = extractor.extract_structure(
+        "[[PAGE 1]]\nContenu page 1\n[[PAGE 2]]\nContenu page 2"
+    )
+
+    assert len(appels) == 3
+    assert [s.titre for s in resultat] == ["Section 1", "Section 2"]
+
+def test_validate_structure_ignorer_titres():
+    from src.structuration.validator import validate_structure
+
+    section = SectionExtracted(
+        titre="Statuts de la société",
+        ordre=0,
+        page_debut=1,
+        page_fin=1,
+        clauses=[
+            ClauseExtracted(
+                texte="Clause inventee absente du document source.",
+                theme=ClauseTheme.AUTRE,
+                ordre=0,
+            )
+        ],
+    )
+
+    source = "[[PAGE 1]] Texte different du document."
+
+    assert len(validate_structure([section], source)) > 0
+    assert validate_structure(
+        [section], source, ignorer_titres=("STATUTS",)
+    ) == []
+
+
+def test_analyser_structure_classe_les_clauses_suspectes():
+    from src.structuration.validator import analyser_structure
+
+    section = SectionExtracted(
+        titre="Garanties",
+        ordre=0,
+        page_debut=1,
+        page_fin=1,
+        clauses=[
+            ClauseExtracted(
+                texte="La garantie couvre les dommages materiels.",
+                theme=ClauseTheme.GARANTIES,
+                ordre=0,
+            ),
+            ClauseExtracted(
+                texte="Zebra quartz fjord nimbus opaque velours.",
+                theme=ClauseTheme.AUTRE,
+                ordre=1,
+            ),
+        ],
+    )
+
+    source = "[[PAGE 1]] Garanties. La garantie couvre les dommages materiels."
+
+    resultats = analyser_structure([section], source)
+
+    assert len(resultats) == 1
+    assert resultats[0]["categorie"] == "differente"
+    assert resultats[0]["chemin"] == "sections[0].clauses[1]"

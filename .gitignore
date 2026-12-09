@@ -17,3 +17,8 @@ data/chroma/
 # Frontend
 node_modules/
 frontend/dist/
+
+# Fichiers temporaires et résultats intermédiaires
+data/staging/structure_checkpoints/
+data/staging/structure_cg*.json
+src/structuration/*.backup
