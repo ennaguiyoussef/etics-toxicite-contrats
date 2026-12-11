@@ -31,6 +31,18 @@ def find_version_by_hash(conn, hash_contenu: str) -> dict | None:
     return rows[0] if rows else None
 
 
+def get_version(conn, id_version: int) -> dict | None:
+    cur = conn.cursor()
+    cur.execute(
+        f"SELECT {_COLONNES_VERSION} "
+        "FROM DOCUMENT_VERSION v JOIN DOCUMENT d ON d.id_document = v.id_document "
+        "WHERE v.id_version = :id",
+        id=id_version,
+    )
+    rows = fetch_all(cur)
+    return rows[0] if rows else None
+
+
 # ---------- 2. Enregistrer une nouvelle version ----------
 
 def _get_or_create_document(cur, id_produit: int, type_document: str,
