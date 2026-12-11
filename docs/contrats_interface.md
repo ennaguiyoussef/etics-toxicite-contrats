@@ -755,3 +755,108 @@ Pour éviter les conflits :
 6. **Incertitude du rapport :** intégrer `cg_incertaine` dans `scoring.build_report()` ou laisser le workflow compléter les limites du rapport.
 
 Toute décision modifiant un contrat doit être validée par les responsables des modules concernés avant modification du code.
+
+---
+
+# 13. Analyse éthique des clauses — `src.toxicity` (Imane · Tâche 3)
+
+## 13.1. Objectif
+
+Identifier les indices de problèmes éthiques dans les clauses des Conditions Générales (CG) d'assurance, selon six critères binaires. Un résultat positif ne constitue pas une qualification juridique définitive.
+
+## 13.2. Référentiel des critères
+
+Fichier : `src/toxicity/criteria.py`. Référence : `docs/criteres_annotation.md` (Codebook V1.0).
+
+| Code | Libellé |
+|---|---|
+| T01 | Transparence |
+| T02 | Déséquilibre / équité |
+| T03 | Risque potentiellement abusif |
+| T04 | Vulnérabilité / consentement |
+| T05 | Données personnelles / vie privée |
+| T06 | Discrimination |
+
+Les codes, libellés et questions correspondent au fichier `sql/seed/seed_criteres.sql`. OUI = problème identifié ; NON = problème non identifié.
+
+Interfaces : `CRITERIA` (liste des critères et règles), `CRITERION_CODES` (tuple des codes), `CRITERIA_BY_CODE` (index par code), `CRITERE` (projection SQL), `get_criterion(code)` (copie du critère ; `ValueError` si code inconnu).
+
+## 13.3. Schémas Pydantic
+
+Fichier : `src/toxicity/schemas.py`.
+
+`CriterionVerdict` contient deux champs obligatoires : `resultat` de type `Literal["oui", "non"]` et `justification` de type `str` (non vide si résultat positif). `ToxicityVerdict` contient exactement six champs T01 à T06 de type `CriterionVerdict`. Les champs supplémentaires sont interdits.
+
+`verdict.score` calcule le nombre de résultats positifs (0 à 6). Le LLM ne fournit pas le score.
+
+`verdict.evaluations()` retourne `dict[str, tuple[str, str | None]]` :
+
+```python
+{
+    "T01": ("OUI", "Justification"),
+    "T02": ("NON", None),
+    "T03": ("NON", None),
+    "T04": ("NON", None),
+    "T05": ("NON", None),
+    "T06": ("NON", None),
+}
+```
+
+Les résultats sont convertis en majuscules pour Oracle. Les justifications vides deviennent `None` ; les autres sont conservées après suppression des espaces périphériques. Ce format correspond à l'interface documentée `analysis_repository.save_analyse(conn, id_clause, modele, version_prompt, evaluations)`. La compatibilité avec le code réel du repository reste à vérifier.
+
+## 13.4. Prompt V1
+
+Fichier : `src/toxicity/prompts/toxicity_v1.txt` (version 1.0). Analyse indépendante des six critères en une réponse JSON :
+
+```json
+{
+  "T01": {"resultat": "non", "justification": ""},
+  "T02": {"resultat": "non", "justification": ""},
+  "T03": {"resultat": "non", "justification": ""},
+  "T04": {"resultat": "non", "justification": ""},
+  "T05": {"resultat": "non", "justification": ""},
+  "T06": {"resultat": "non", "justification": ""}
+}
+```
+
+Les valeurs illustrent uniquement le format. Toute réponse positive exige une justification. En cas de contexte insuffisant, la convention provisoire est `non` avec justification explicite de la limite ; cette règle peut introduire des faux négatifs et doit être validée collectivement. Le prompt ne contient aucun exemple annoté du Gold Standard.
+
+## 13.5. Périmètre documentaire
+
+Seules les dispositions des CG sont éligibles comme clauses cibles. Les CP, annexes et notices indépendantes hors périmètre, documents commerciaux, couvertures, sommaires, formulaires et bulletins d'adhésion sont exclus. Les tableaux, exclusions et notes contractuelles appartenant aux CG restent éligibles. Le contexte sert uniquement à interpréter la clause cible.
+
+Le filtrage effectif doit intervenir avant l'appel au LLM, dans la structuration et la sélection des clauses. Cette intégration reste à vérifier en Tâche 4, notamment pour les annexes contractuellement intégrées.
+
+## 13.6. Interfaces prévues — Tâche 4
+
+Fichier : `src/toxicity/classifier.py` (à implémenter).
+
+- `classify_clause(clause)` : analyse d'une clause éligible.
+- `analyze_pending(id_version_cg)` : analyse des clauses dépourvues d'analyse compatible.
+- `list_clauses_sans_analyse(conn, id_version, modele, version_prompt)` : récupération des clauses à analyser via le repository.
+
+Utiliser exclusivement l'interface commune `LLMClient.ask_json(prompt, ToxicityVerdict)`. Un retour `None` ou invalide ne doit pas être enregistré comme une analyse négative. Les écritures Oracle passent par les repositories existants ; les analyses sont ajoutées par INSERT uniquement.
+
+## 13.7. Optimisation des appels LLM
+
+Un appel logique par clause pour les six critères, hors tentatives supplémentaires ; prompt condensé ; contexte pertinent limité ; filtrage des contenus hors périmètre avant appel ; réutilisation des analyses compatibles ; tests sans fournisseur. La gestion des erreurs et des tentatives relève du client LLM commun. Prévoir la reprise des analyses interrompues en Tâche 4. Le quota réel dépend de la configuration et du fournisseur.
+
+## 13.8. Cache — Tâche 5
+
+Interface prévue : `cache.is_cg_reusable(conn, id_version_cg) -> bool`. Une analyse est réutilisable si elle est compatible avec la version de CG, le contenu, le modèle et la version du prompt. Une modification de ces paramètres impose une nouvelle analyse ; les anciennes restent historisées. Si le contexte transmis influence la décision, sa modification doit également invalider la réutilisation. Le cache reste à implémenter.
+
+## 13.9. Tests unitaires
+
+Fichier : `tests/test_toxicity.py`.
+
+```bash
+python -m pytest tests/test_toxicity.py -v
+```
+
+Les tests couvrent le référentiel et sa correspondance SQL, les validations Pydantic, les justifications, le score 0 à 6, les réponses invalides, le format de persistance et la structure du prompt. Aucun appel réel au LLM ni connexion Oracle n'est requis par ces tests.
+
+Résultat confirmé avant adaptation du format de persistance : 79 tests réussis. La suite corrigée comprend 81 cas attendus ; le résultat de son exécution locale reste à confirmer.
+
+## 13.10. Points restant à valider
+
+Relecture du prompt par Ayoub ; compatibilité réelle avec le client LLM et le repository Oracle ; quota du fournisseur configuré ; filtrage des annexes ; traitement du contexte insuffisant ; évaluation sur le Gold Standard.
