@@ -1,12 +1,167 @@
-"""
-Score par clause, niveau de risque, section limites, synthèse.
+"""Scoring déterministe de la grille ETICS T01–T06."""
 
-Responsable : Amina · Tâche 3 (board Trello)
+from __future__ import annotations
 
-À écrire :
-- Score = nombre de OUI ; prioritaire si ≥ 2 ou OUI sur T04/T06
-- Niveau : < 10 % FAIBLE, < 25 % MODERE, sinon ELEVE (à calibrer)
-- Limites + « ce rapport n'est pas un avis juridique »
+from enum import Enum
+from typing import List, Optional, Sequence
 
-Fichier squelette : rien n'est encore implémenté ici.
-"""
+from pydantic import BaseModel, Field
+
+
+class NiveauRisque(str, Enum):
+    FAIBLE = "FAIBLE"
+    MODERE = "MODERE"
+    ELEVE = "ELEVE"
+
+
+class EvaluationToxicite(BaseModel):
+    T01_transparence: bool = False
+    T02_equite: bool = False
+    T03_abusif: bool = False
+    T04_vulnerabilite: bool = False
+    T05_donnees: bool = False
+    T06_discrimination: bool = False
+
+
+class ClauseEvaluee(BaseModel):
+    id_clause: str
+    categorie: str
+    texte_extrait: str
+    num_page: int = Field(ge=1)
+    evaluation: EvaluationToxicite
+    justification: str
+    est_potentiellement_applicable: bool = False
+    # Optional value read from V_SCORE_CLAUSE, if that view exists. It is
+    # checked against Python's 0–6 score and never silently overrides it.
+    v_score_clause: Optional[int] = Field(default=None, ge=0)
+
+
+class TopClause(BaseModel):
+    id_clause: str
+    categorie: str
+    score: int
+    extrait: str
+    page: int
+    explication: str
+
+
+class RapportScoring(BaseModel):
+    score_moyen_clauses: float
+    nb_clauses_totales: int
+    nb_clauses_prioritaires: int
+    pourcentage_prioritaires: float
+    niveau_risque_global: NiveauRisque
+    top_clauses: List[TopClause] = Field(default_factory=list)
+    limites: List[str] = Field(default_factory=list)
+
+
+_EVALUATION_FIELDS = (
+    "T01_transparence",
+    "T02_equite",
+    "T03_abusif",
+    "T04_vulnerabilite",
+    "T05_donnees",
+    "T06_discrimination",
+)
+_TOP_CLAUSES_LIMIT = 5
+
+
+def _score_clause(clause: ClauseEvaluee) -> int:
+    """Count the affirmative T01–T06 flags. The result is always 0 to 6."""
+    return sum(bool(getattr(clause.evaluation, name)) for name in _EVALUATION_FIELDS)
+
+
+def _is_priority(clause: ClauseEvaluee, score: int) -> bool:
+    return (
+        score >= 2
+        or clause.evaluation.T04_vulnerabilite
+        or clause.evaluation.T06_discrimination
+    )
+
+
+def _risk_level(priority_percentage: float) -> NiveauRisque:
+    if priority_percentage < 10:
+        return NiveauRisque.FAIBLE
+    if priority_percentage < 25:
+        return NiveauRisque.MODERE
+    return NiveauRisque.ELEVE
+
+
+def calculer_rapport_scoring(
+    clauses: Sequence[ClauseEvaluee],
+    *,
+    limite_top_clauses: int = _TOP_CLAUSES_LIMIT,
+    version_cg_incertaine: bool = False,
+    informations_manquantes: Sequence[str] = (),
+) -> RapportScoring:
+    """Calculate all report metrics deterministically in Python.
+
+    Clauses whose applicability is uncertain are excluded from denominators
+    and scores until reviewed. An optional SQL view score is validation-only:
+    Python remains authoritative, and any mismatch is disclosed.
+    """
+    if limite_top_clauses < 0:
+        raise ValueError("limite_top_clauses ne peut pas être négatif.")
+
+    eligible = [clause for clause in clauses if not clause.est_potentiellement_applicable]
+    scored = [(clause, _score_clause(clause)) for clause in eligible]
+    total = len(scored)
+    priority_rows = [(clause, score) for clause, score in scored if _is_priority(clause, score)]
+
+    average = round(sum(score for _, score in scored) / total, 2) if total else 0.0
+    priority_percentage = round(len(priority_rows) * 100 / total, 2) if total else 0.0
+    exact_priority_percentage = len(priority_rows) * 100 / total if total else 0.0
+    risk = _risk_level(exact_priority_percentage)
+
+    top_rows = sorted(
+        priority_rows,
+        key=lambda row: (-row[1], row[0].num_page, row[0].id_clause),
+    )[:limite_top_clauses]
+    top_clauses = [
+        TopClause(
+            id_clause=clause.id_clause,
+            categorie=clause.categorie,
+            score=score,
+            extrait=clause.texte_extrait,
+            page=clause.num_page,
+            explication=clause.justification,
+        )
+        for clause, score in top_rows
+    ]
+
+    potential_count = len(clauses) - total
+    sql_mismatches = sum(
+        clause.v_score_clause is not None and clause.v_score_clause != score
+        for clause, score in scored
+    )
+    limits = [
+        "Le score d’une clause est le nombre de réponses OUI parmi T01 à T06 (0 à 6) ; le rapport est un outil d’aide au repérage et ne constitue pas un avis juridique.",
+        "Le risque global repose sur la proportion de clauses prioritaires : FAIBLE sous 10 %, MODÉRÉ de 10 % à moins de 25 %, ÉLEVÉ à partir de 25 %.",
+    ]
+    if version_cg_incertaine:
+        limits.append("La version des Conditions Générales associée reste incertaine et doit être vérifiée.")
+    if potential_count:
+        limits.append(
+            f"{potential_count} clause(s) potentiellement applicable(s) sont exclues des métriques jusqu’à confirmation de leur applicabilité."
+        )
+    if informations_manquantes:
+        limits.append("Informations manquantes : " + "; ".join(dict.fromkeys(informations_manquantes)) + ".")
+    if sql_mismatches:
+        limits.append(
+            f"Écart détecté entre le score Python et V_SCORE_CLAUSE pour {sql_mismatches} clause(s) ; le score Python déterministe est conservé."
+        )
+    if not total:
+        limits.append("Aucune clause confirmée et applicable n’a été fournie ; aucune métrique de clauses ne peut être calculée.")
+
+    return RapportScoring(
+        score_moyen_clauses=average,
+        nb_clauses_totales=total,
+        nb_clauses_prioritaires=len(priority_rows),
+        pourcentage_prioritaires=priority_percentage,
+        niveau_risque_global=risk,
+        top_clauses=top_clauses,
+        limites=limits,
+    )
+
+
+generer_rapport_scoring = calculer_rapport_scoring

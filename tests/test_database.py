@@ -75,7 +75,7 @@ def test_produit_assureur_inconnu_refuse(conn):
         
         
 from src.database.document_repository import (
-    create_version, find_cg, find_version_by_hash, get_cg_of_cp, link_versions,
+    create_version, find_cg, find_version_by_hash, get_cg_of_cp, get_version, link_versions,
 )
 
 HASH_CG_SEED = "f83221fa674b72d1c30d1ac782a11ffab804f5337e180286254d62f5e51b0a93"
@@ -92,6 +92,12 @@ def test_hash_connu_et_inconnu(conn):
     v = find_version_by_hash(conn, HASH_CG_SEED.upper())     # majuscules acceptées
     assert v["type_document"] == "CG"
     assert find_version_by_hash(conn, "0" * 64) is None
+
+
+def test_get_version_existant_et_inconnu(conn):
+    v = find_version_by_hash(conn, HASH_CG_SEED)
+    assert get_version(conn, v["id_version"]) == v
+    assert get_version(conn, 999999) is None
 
 
 def test_nouvelle_version_reutilise_le_document(conn):
