@@ -139,7 +139,13 @@ class ResultatParcours:
 
 def process_cp(pdf_path: str | Path) -> ResultatParcours:
     """POST /cp : du PDF du CP jusqu'au rapport, ou jusqu'à la demande de CG."""
-    doc = ingest.ingest_pdf(pdf_path)
+    from src.orchestration.graph import run_cp
+
+    return run_cp(pdf_path)
+
+
+def _preparer_cp(doc: dict):
+    """Recherche de CG et préparation CP ; retourne un résultat terminal ou les IDs."""
 
     with get_connection() as conn:
         connu = document_repository.find_version_by_hash(
@@ -168,7 +174,7 @@ def process_cp(pdf_path: str | Path) -> ResultatParcours:
                 deja_traite=True,
             )
 
-        return _finaliser(id_cp, id_cg_existante, cg_incertaine=True)
+        return id_cp, id_cg_existante, True
 
     cp = _extraire_cp(doc["texte"])
 
@@ -208,7 +214,7 @@ def process_cp(pdf_path: str | Path) -> ResultatParcours:
             recherche.cg, cp["reference_cg"], cp["version_cg"]
         )
 
-    return _finaliser(id_cp, id_cg, cg_incertaine=incertaine)
+    return id_cp, id_cg, incertaine
 
 
 def attach_cg(
@@ -268,16 +274,9 @@ def process_cg(
     identite: dict | None = None,
 ) -> ResultatParcours:
     """Mode corpus : une CG sans CP."""
-    doc = ingest.ingest_pdf(pdf_path)
+    from src.orchestration.graph import run_corpus
 
-    id_cg = _traiter_cg(doc, identite=identite)
-    cas = _preparer_analyse_cg(id_cg)
-
-    return ResultatParcours(
-        STATUT_CG_ANALYSEE,
-        id_version_cg=id_cg,
-        cas_cg=cas,
-    )
+    return run_corpus(pdf_path, identite=identite)
 
 
 def generate_report(
@@ -387,6 +386,12 @@ def _finaliser(
 
 def _preparer_analyse_cg(id_cg: int) -> str:
     """Analyse les clauses si les analyses ne sont pas réutilisables."""
+    if _cg_reutilisable(id_cg):
+        return CAS_REUTILISABLE
+    return _analyser_cg(id_cg)
+
+
+def _cg_reutilisable(id_cg: int) -> bool:
     with get_connection() as conn:
         if not clause_repository.list_clauses(conn, id_cg):
             raise CGNonStructuree(
@@ -395,9 +400,10 @@ def _preparer_analyse_cg(id_cg: int) -> str:
 
         reutilisable = cache.is_cg_reusable(conn, id_cg)
 
-    if reutilisable:
-        return CAS_REUTILISABLE
+    return reutilisable
 
+
+def _analyser_cg(id_cg: int) -> str:
     classifier.analyze_pending(id_cg)
     return CAS_A_REANALYSER
 
@@ -410,6 +416,17 @@ def _traiter_cg(
     identite: dict | None = None,
 ) -> int:
     """Retrouve la CG ou l'enregistre."""
+    cp, connu, id_cg = _chercher_cg_deposee(doc, id_version_cp, reference_attendue)
+    if id_cg is not None:
+        return id_cg
+    identite = _classifier_cg_deposee(doc, connu, identite)
+    sections = _extraire_structure(doc["texte"])
+    return _persister_cg_deposee(doc, cp, connu, identite, sections,
+                                 id_version_cp, reference_attendue)
+
+
+def _chercher_cg_deposee(doc, id_version_cp=None, reference_attendue=None):
+    """Recherche et contrôles existants, sans appel LLM."""
     with get_connection() as conn:
         cp = (
             _charger_version(conn, id_version_cp, CP)
@@ -439,8 +456,13 @@ def _traiter_cg(
                 if cp is not None:
                     _lier(conn, id_version_cp, connu["id_version"])
 
-                return connu["id_version"]
+                return cp, connu, connu["id_version"]
 
+    return cp, connu, None
+
+
+def _classifier_cg_deposee(doc, connu, identite=None):
+    """Classification et identité, hors connexion Oracle."""
     # 2. Hors connexion : appels LLM.
     if connu is None:
         _exiger_type(
@@ -450,8 +472,12 @@ def _traiter_cg(
             identite, doc["texte"]
         )
 
-    sections = _extraire_structure(doc["texte"])
+    return identite
 
+
+def _persister_cg_deposee(doc, cp, connu, identite, sections,
+                          id_version_cp=None, reference_attendue=None):
+    """Enregistrement transactionnel existant."""
     # 3. Enregistrement dans une seule transaction.
     with get_connection() as conn:
         if connu is None:
