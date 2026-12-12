@@ -1,32 +1,44 @@
-import { BarChart3, ChevronRight, CircleHelp, FileSearch, ShieldAlert } from 'lucide-react';
+import { BarChart3, FileSearch, FileUp, House, ShieldCheck, Sparkles } from 'lucide-react';
 import { Navbar } from './Navbar.jsx';
 
 const items = [
-  { id: 'upload', label: 'Nouveau contrat', Icon: FileSearch },
-  { id: 'report', label: 'Analyse de toxicité', Icon: ShieldAlert },
-  { id: 'dashboard', label: 'Vue décisionnelle', Icon: BarChart3 },
+  { id: 'overview', label: 'Vue d’ensemble', Icon: House },
+  { id: 'upload', label: 'Nouveau contrat', Icon: FileUp },
+  { id: 'report', label: 'Rapport', Icon: FileSearch },
+  { id: 'dashboard', label: 'Analytics', Icon: BarChart3 },
 ];
 
 export function AppShell({ screen, onNavigate, canOpenReport = false, cpLabel, children }) {
   const active = screen === 'matching' ? 'upload' : screen;
-  const navItem = ({ id, label, Icon }) => <button key={id} type="button" onClick={() => onNavigate(id)} disabled={id === 'report' && !canOpenReport} aria-current={active === id ? 'page' : undefined}
-    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-35 ${active === id ? 'bg-gradient-to-r from-[#290044] to-[#500071] text-white shadow-[0_6px_18px_rgba(80,0,113,.18)]' : 'text-[#695D70] hover:bg-[#FFFDF4] hover:text-[#290044]'}`}>
-    <Icon size={17} strokeWidth={1.8}/>{label}
-  </button>;
 
-  return <div id="top" className="min-h-screen bg-[#EEE3B0] text-[#290044]">
-    <Navbar/>
-    <aside className="fixed inset-y-[66px] left-0 z-30 hidden w-[250px] flex-col border-r border-[#D6C99A] bg-[#FFFDF4] px-4 py-5 backdrop-blur-xl lg:flex">
-      <div className="mb-2 px-3 text-[9px] font-bold uppercase tracking-[.16em] text-[#695D70]">Espace de travail</div>
-      <nav className="space-y-1">{items.map(navItem)}</nav>
-      <div className="mt-8 px-3 text-[9px] font-bold uppercase tracking-[.16em] text-[#695D70]">Contrat actif</div>
-      <div className="mt-2 rounded-xl border border-[#D6C99A] bg-[#FFFDF4] p-3 text-xs text-[#695D70]">{cpLabel ? <><span className="block font-semibold text-[#290044]">Document courant</span><span className="mt-1 block truncate">{cpLabel}</span></> : 'Aucun document importé.'}</div>
-      <div className="mt-auto rounded-2xl border border-[#CDA8C9] bg-[#FFFDF4] p-4"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#290044]"><CircleHelp size={14} className="text-[#290044]"/>Mode démonstration</div><p className="text-[10px] leading-4 text-[#695D70]">Les réponses simulées et les données analytiques sont signalées à l’écran.</p></div>
+  function navItem({ id, label, Icon }, compact = false) {
+    const selected = active === id;
+    const disabled = id === 'report' && !canOpenReport;
+    return <button key={id} type="button" onClick={() => onNavigate(id)} disabled={disabled} aria-current={selected ? 'page' : undefined} aria-label={compact ? label : undefined}
+      className={`group flex min-w-0 items-center gap-3 rounded-xl text-left transition duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${compact ? 'flex-col justify-center gap-1 px-1 py-2 text-[9px]' : 'w-full px-3 py-3 text-xs font-semibold'} ${selected ? 'bg-white text-brand shadow-soft ring-1 ring-line' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>
+      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition ${selected ? 'bg-brand-soft text-brand' : 'bg-white/5 text-white/65 group-hover:text-white'}`}><Icon size={17} strokeWidth={1.8}/></span><span className={compact ? 'max-w-full truncate' : 'truncate'}>{label}</span>
+    </button>;
+  }
+
+  return <div id="top" className="min-h-screen bg-canvas text-ink">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[258px] flex-col bg-brand px-4 py-5 text-white lg:flex">
+      <a href="#top" className="mb-9 flex items-center gap-3 rounded-xl px-2 py-1" aria-label="ETICS, revenir à la vue d’ensemble">
+        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-brand shadow-card"><Sparkles size={21}/></span>
+        <span><span className="block font-display text-lg font-extrabold tracking-[.12em]">ETICS</span><span className="mt-0.5 block text-[9px] font-medium tracking-[.16em] text-white/55">CONTRACT INTELLIGENCE</span></span>
+      </a>
+      <div className="mb-3 px-3 text-[9px] font-bold uppercase tracking-[.18em] text-white/45">Espace de travail</div>
+      <nav aria-label="Navigation principale" className="space-y-1.5">{items.map(item => navItem(item))}</nav>
+      <div className="mt-8 px-3 text-[9px] font-bold uppercase tracking-[.18em] text-white/45">Dossier courant</div>
+      <div className="mt-3 flex items-start gap-3 rounded-xl border border-white/10 bg-white/[.06] p-3"><span className="mt-0.5 text-white/70"><ShieldCheck size={16}/></span><div className="min-w-0"><div className="text-[10px] font-semibold text-white/85">{cpLabel ? 'Contrat importé' : 'Aucun contrat actif'}</div><div className="mt-1 truncate text-[10px] leading-4 text-white/50">{cpLabel || 'Déposez un CP pour démarrer une analyse.'}</div></div></div>
+      <div className="mt-auto rounded-2xl border border-white/10 bg-white/[.06] p-4"><div className="mb-2 flex items-center gap-2 text-xs font-semibold"><span className="grid h-6 w-6 place-items-center rounded-lg bg-white/10 text-gold"><Sparkles size={13}/></span>Transparence ETICS</div><p className="text-[10px] leading-4 text-white/55">Les réponses API marquées « Démo » utilisent des données simulées et non le contenu réel du document.</p></div>
+      <div className="mt-4 px-3 text-[9px] text-white/35">Interface de démonstration</div>
     </aside>
-    <main className="min-h-[calc(100vh-65px)] lg:ml-[250px]">
-      <div className="workspace-crumb flex h-12 items-center gap-2 border-b border-[#D6C99A] px-5 text-[11px] text-[#695D70] sm:px-8 lg:px-10"><span>ETICS Workspace</span><ChevronRight size={13}/><span className="text-[#695D70]">{screen === 'matching' ? 'Appariement des CG' : items.find(item => item.id === active)?.label}</span></div>
-      <div className="mx-auto max-w-[1600px] px-4 py-7 pb-24 sm:px-7 sm:py-9 lg:px-10">{children}</div>
-    </main>
-    <nav className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-3 border-t border-[#D6C99A] bg-[#EEE3B0]/95 p-1 backdrop-blur-xl lg:hidden">{items.map(navItem)}</nav>
+
+    <div className="min-h-screen lg:pl-[258px]"><Navbar screen={screen}/>
+      <div className="workspace-crumb flex h-11 items-center gap-2 border-b border-line/80 px-4 text-[10px] text-muted sm:px-7 lg:px-9"><span className="font-semibold text-brand">ETICS</span><span aria-hidden="true">/</span><span>{items.find(item => item.id === active)?.label ?? 'Vue d’ensemble'}</span></div>
+      <main id="main-content" className="mx-auto w-full max-w-[1600px] px-4 py-6 pb-28 sm:px-7 sm:py-8 lg:px-9 lg:pb-12">{children}</main>
+    </div>
+
+    <nav aria-label="Navigation mobile" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 gap-1 border-t border-line bg-white/95 px-2 pb-[max(.4rem,env(safe-area-inset-bottom))] pt-2 shadow-popover backdrop-blur-xl lg:hidden">{items.map(item => navItem(item, true))}</nav>
   </div>;
 }

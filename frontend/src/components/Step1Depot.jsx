@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
-import { motion } from 'framer-motion';
-import { CheckCircle2, CloudUpload, FileText, LockKeyhole, Sparkles } from 'lucide-react';
+import { CheckCircle2, CloudUpload, FileText, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
 import { ErrorBanner } from './ErrorBanner.jsx';
+import { PageHeader } from './PageHeader.jsx';
+import { Badge } from './Badge.jsx';
+
+const maxFileSize = 25 * 1024 * 1024;
 
 export function Step1Depot({ initialFile = null, onSubmit, isLoading }) {
   const inputRef = useRef(null);
@@ -13,38 +16,36 @@ export function Step1Depot({ initialFile = null, onSubmit, isLoading }) {
     if (!candidate) return;
     const hasPdfExtension = candidate.name.toLowerCase().endsWith('.pdf');
     const isPdf = candidate.type === 'application/pdf' || (!candidate.type && hasPdfExtension);
-    if (!isPdf) {
-      setFile(null);
-      setError('Seuls les fichiers PDF sont acceptés');
-      return;
-    }
+    if (!isPdf) { setFile(null); setError('Seuls les fichiers PDF sont acceptés.'); return; }
+    if (candidate.size > maxFileSize) { setFile(null); setError('Le fichier dépasse la limite de 25 Mo. Choisissez un PDF plus léger.'); return; }
     setError('');
     setFile(candidate);
   }
 
   function submit(event) {
     event.preventDefault();
-    if (!file) {
-      setError('Sélectionnez un fichier PDF avant de continuer.');
-      return;
-    }
+    if (!file) { setError('Sélectionnez un fichier PDF avant de continuer.'); return; }
     onSubmit(file);
   }
 
-  return <div className="fade mx-auto max-w-5xl">
-    <div className="mb-6 flex items-center gap-2 text-xs text-[#695D70]"><span className="font-semibold text-[#290044]">Étape 1 sur 3</span><div className="ml-2 flex gap-1"><i className="h-1.5 w-9 rounded-full bg-[#290044]  "/><i className="h-1.5 w-9 rounded-full bg-[#D6C99A]"/><i className="h-1.5 w-9 rounded-full bg-[#D6C99A]"/></div><span className="ml-auto rounded-full bg-[#290044] px-3 py-1 text-[10px] font-semibold text-white">IA Powered</span></div>
-    <div className="mb-8"><div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.17em] text-[#290044]"><Sparkles size={14}/>Importation · Conditions particulières</div><h1 className="font-display text-3xl font-bold tracking-tight text-[#290044] sm:text-[38px]">Votre contrat, en toute clarté.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#695D70]">Déposez les Conditions Particulières. En mode démo, l’assureur et les métadonnées sont simulés et signalés comme tels dans le parcours.</p></div>
-    <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1.4fr_.8fr]">
-      <section className="glass rounded-2xl p-6 sm:p-8"><div className="mb-5"><h2 className="text-sm font-semibold text-[#290044]">Conditions particulières</h2><p className="mt-1 text-xs text-[#695D70]">Document client · PDF jusqu’à 25 Mo</p></div>
-        <motion.div role="button" tabIndex={0} aria-label="Déposer ou sélectionner un PDF" onKeyDown={event => event.key === 'Enter' && inputRef.current?.click()} onClick={() => inputRef.current?.click()} onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); selectFile(event.dataTransfer.files?.[0]); }} whileHover={{ scale: 1.006 }} animate={dragging ? { boxShadow: '0 0 42px rgba(6,182,212,.2)' } : { boxShadow: '0 0 0 rgba(6,182,212,0)' }} transition={{ duration: .2 }} className={`grid-bg flex min-h-[240px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 text-center transition ${dragging ? 'drop-active' : 'border-[#D6C99A] hover:border-[#CDA8C9]'}`}>
-          <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={event => selectFile(event.target.files?.[0])}/><div className="mb-4 rounded-2xl border border-[#D6C99A] bg-white p-4 text-[#290044]"><CloudUpload size={25}/></div><div className="font-semibold text-[#290044]">Glissez votre contrat ici</div><div className="mt-1 text-sm text-[#695D70]">ou <span className="font-semibold text-[#290044] underline underline-offset-4">parcourez vos fichiers</span></div><div className="mt-4 flex gap-2"><span className="rounded-full bg-[#290044] px-2.5 py-1 text-[10px] font-semibold text-white">PDF</span><span className="rounded-full border border-[#D6C99A] bg-white px-2.5 py-1 text-[10px] font-semibold text-[#695D70]">Sécurisé & confidentiel</span></div>
-        </motion.div>
-        {file && <div className="mt-4 flex items-center justify-between rounded-xl border border-[#D6C99A] bg-[#FFFDF4] p-3"><div className="flex min-w-0 items-center gap-3"><div className="rounded-lg bg-[#F3E8F0] p-2 text-[#290044]"><FileText size={17}/></div><div className="min-w-0"><div className="truncate text-xs font-semibold text-[#290044]">{file.name}</div><div className="mt-1 text-[11px] text-[#695D70]">{file.size ? `${(file.size / 1024 / 1024).toFixed(1)} Mo · ` : ''}PDF prêt à analyser</div></div></div><div className="flex shrink-0 items-center gap-2 text-[#1E4D2B]"><CheckCircle2 size={17}/><span className="text-xs">Prêt</span></div></div>}
+  return <div className="fade mx-auto max-w-6xl">
+    <div className="mb-6 flex items-center gap-2 text-[10px] font-semibold text-muted"><span className="rounded-full bg-brand-soft px-3 py-1 text-brand">01 / 03</span><span>Importation</span><div className="ml-auto flex gap-1.5" aria-label="Étape 1 sur 3"><i className="h-1.5 w-8 rounded-full bg-primary"/><i className="h-1.5 w-8 rounded-full bg-line"/><i className="h-1.5 w-8 rounded-full bg-line"/></div></div>
+    <PageHeader eyebrow="Démarrer · Conditions particulières" title="Commencez par votre contrat." description="Déposez le document qui récapitule vos garanties, options et informations de police." ><Badge tone="primary"><Sparkles size={12}/>Parcours guidé</Badge></PageHeader>
+    <form onSubmit={submit} className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)]">
+      <section className="glass rounded-3xl p-5 sm:p-7">
+        <div className="mb-5 flex items-center justify-between gap-3"><div><h2 className="text-sm font-bold text-ink">Conditions particulières</h2><p className="mt-1 text-xs text-muted">PDF uniquement · 25 Mo maximum</p></div><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-brand"><FileText size={18}/></span></div>
+        <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="sr-only" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ''; }}/>
+        <button type="button" onClick={() => inputRef.current?.click()} onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false); }} onDrop={event => { event.preventDefault(); setDragging(false); selectFile(event.dataTransfer.files?.[0]); }} className={`grid-bg flex min-h-[250px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-5 text-center transition ${dragging ? 'drop-active border-primary' : 'border-line hover:border-primary/50 hover:bg-primary-soft/30'}`} aria-label="Déposer ou sélectionner un fichier PDF">
+          <span className={`mb-4 grid h-14 w-14 place-items-center rounded-2xl ${dragging ? 'bg-primary text-white' : 'bg-white text-brand shadow-soft'}`}><CloudUpload size={24}/></span><span className="text-sm font-bold text-ink">Glissez et déposez votre PDF ici</span><span className="mt-1 text-xs text-muted">ou <span className="font-semibold text-primary underline underline-offset-2">parcourez votre appareil</span></span><span className="mt-5 inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-[10px] font-semibold text-muted"><LockKeyhole size={12} className="text-brand"/>Format et taille vérifiés par l’API</span>
+        </button>
+        {file && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success-line bg-success-soft/60 p-3.5"><div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-success"><FileText size={18}/></span><div className="min-w-0"><div className="truncate text-xs font-bold text-ink">{file.name}</div><div className="mt-1 text-[10px] text-muted">{(file.size / 1024 / 1024).toFixed(1)} Mo · PDF prêt à envoyer</div></div></div><span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-success"><CheckCircle2 size={15}/>Sélectionné</span></div>}
         <ErrorBanner message={error} onDismiss={() => setError('')} className="mt-4"/>
-        {isLoading && <div className="mt-4 rounded-xl border border-[#D6C99A] bg-[#FFFDF4] p-4" role="status"><div className="mb-3 flex items-center gap-3"><div className="h-5 w-5 animate-spin rounded-full border-2 border-[#D6C99A] border-t-cyan-300"/><span className="text-sm font-medium text-[#290044]">Scan IA en cours… extraction du CP</span></div><div className="h-1 overflow-hidden rounded-full bg-[#D6C99A]"><div className="scan-line"/></div></div>}
-        <div className="mt-5 flex justify-end"><button type="submit" disabled={!file || isLoading} className="flex items-center justify-center gap-2 rounded-xl bg-[#290044] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#500071] disabled:cursor-not-allowed disabled:opacity-45">Rechercher les CG associées<Sparkles size={16}/></button></div>
+        {isLoading && <div className="mt-4 flex items-center gap-3 rounded-xl border border-primary/15 bg-primary-soft/60 p-4" role="status" aria-live="polite"><span className="h-5 w-5 animate-spin rounded-full border-2 border-primary/20 border-t-primary"/><span className="text-xs font-semibold text-brand">Transmission et validation du document…</span></div>}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5"><p className="max-w-sm text-[10px] leading-5 text-muted">Le backend valide le format et la taille du fichier avant de poursuivre.</p><button type="submit" disabled={!file || isLoading} aria-busy={isLoading} className="btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45">{isLoading ? 'Vérification en cours…' : 'Continuer vers les CG'}<Sparkles size={15}/></button></div>
       </section>
-      <div className="space-y-4"><section className="glass rounded-2xl p-5"><div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-semibold text-[#290044]">Métadonnées du contrat</h2><p className="mt-1 text-xs text-[#695D70]">Les valeurs simulées apparaîtront après l’envoi au backend démo.</p></div><span className="rounded-full border border-[#D6C99A] bg-[#FFFDF4] px-2.5 py-1 text-[10px] font-semibold text-[#695D70]">En attente</span></div><div className="flex min-h-24 items-center gap-3 border-t border-[#D6C99A] py-4 text-xs leading-5 text-[#695D70]"><FileText size={17} className="shrink-0 text-[#290044]"/>Aucune donnée extraite pour le moment.</div></section><div className="glass flex gap-3 rounded-2xl p-4"><LockKeyhole size={17} className="shrink-0 text-[#290044]"/><div><h3 className="text-xs font-semibold text-[#290044]">Traitement des documents</h3><p className="mt-1 text-xs leading-5 text-[#695D70]">Le PDF est validé par l’API. En mode démo, il n’est pas transmis à un extracteur externe et les métadonnées sont illustratives.</p></div></div></div>
+
+      <aside className="space-y-4"><section className="glass rounded-2xl p-5"><div className="mb-4 flex items-start gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-soft text-brand"><ShieldCheck size={17}/></span><div><h2 className="text-xs font-bold text-ink">Un parcours en trois temps</h2><p className="mt-1 text-[10px] leading-4 text-muted">Chaque étape garde le contrat et les résultats au même endroit.</p></div></div><ol className="space-y-4">{[['01','Importer le CP','Vérification du PDF'],['02','Confirmer les CG','Contrôle de la version proposée'],['03','Lire le rapport','Clauses prioritaires et limites']].map(([num,title,caption],index)=><li key={num} className="flex items-center gap-3"><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[9px] font-bold ${index === 0 ? 'bg-primary text-white' : 'border border-line bg-white text-muted'}`}>{num}</span><div><div className="text-[11px] font-semibold text-ink">{title}</div><div className="mt-0.5 text-[10px] text-muted">{caption}</div></div></li>)}</ol></section>
+        <section className="rounded-2xl border border-warning-line bg-warning-soft p-5"><div className="mb-2 flex items-center gap-2 text-xs font-bold text-warning"><Sparkles size={15}/>Transparence du mode actuel</div><p className="text-[10px] leading-5 text-warning">Le backend de démonstration valide le PDF, mais les métadonnées affichées ensuite sont illustratives et ne sont pas extraites de son contenu.</p></section></aside>
     </form>
   </div>;
 }

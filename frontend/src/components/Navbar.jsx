@@ -1,13 +1,19 @@
-import { Sparkles, WandSparkles } from 'lucide-react';
+import { Command, Sparkles } from 'lucide-react';
 
-export function Navbar() {
-  return <header className="sticky top-0 z-40 border-b border-[#D6C99A]/80 bg-[#EEE3B0]/90 px-4 py-3 backdrop-blur-xl sm:px-7 lg:px-10">
-    <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4">
-      <a href="#top" className="group flex items-center gap-3" aria-label="ETICS accueil">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#290044] to-[#8A2A78] text-white shadow-md"><WandSparkles size={19}/></span>
-        <span><span className="flex items-center gap-2 font-display text-sm font-extrabold tracking-[.18em] text-[#290044]">ETICS <span className="rounded-full border border-[#8A2A78]/20 bg-white/70 px-2 py-0.5 text-[8px] tracking-[.1em] text-[#500071]">AI POWERED</span></span><span className="mt-0.5 block text-[9px] tracking-wide text-[#695D70]">Contract Intelligence Suite</span></span>
-      </a>
-      <div className="inline-flex items-center gap-2 rounded-full border border-[#8A2A78]/20 bg-white/70 px-3 py-2 text-[10px] font-semibold text-[#500071]"><Sparkles size={13}/>Espace de démonstration</div>
+const pageTitles = {
+  overview: ['Vue d’ensemble', 'Votre espace de lecture des contrats'],
+  upload: ['Nouveau contrat', 'Importez les conditions particulières à examiner'],
+  matching: ['Appariement CP · CG', 'Confirmez les conditions générales associées'],
+  report: ['Rapport d’analyse', 'Résultats et clauses prioritaires'],
+  dashboard: ['Vue analytique', 'Indicateurs et tendances disponibles'],
+};
+
+export function Navbar({ screen = 'overview' }) {
+  const [title, subtitle] = pageTitles[screen] ?? pageTitles.overview;
+  return <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-line bg-canvas/90 px-4 backdrop-blur-xl sm:px-7 lg:px-9">
+    <div className="flex min-w-0 items-center gap-3 lg:gap-6">
+      <div className="min-w-0"><div className="flex items-center gap-2"><Command size={15} className="shrink-0 text-primary"/><span className="font-display text-sm font-bold text-ink sm:text-base">{title}</span></div><p className="mt-1 hidden truncate text-xs text-muted sm:block">{subtitle}</p></div>
     </div>
+    <div className="ml-3 flex shrink-0 items-center gap-2 rounded-full border border-line bg-white px-3 py-2 text-[10px] font-semibold text-muted sm:text-xs"><span className="h-2 w-2 rounded-full bg-primary"/><span className="hidden sm:inline">Espace ETICS</span><span className="sm:hidden">ETICS</span><Sparkles size={14} className="text-primary"/></div>
   </header>;
 }

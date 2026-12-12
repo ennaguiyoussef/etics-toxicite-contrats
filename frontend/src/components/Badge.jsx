@@ -1,10 +1,17 @@
+const tones = {
+  neutral: 'border border-line bg-surface-warm text-muted',
+  brand: 'border border-brand/10 bg-brand-soft text-brand',
+  primary: 'border border-primary/15 bg-primary-soft text-primary',
+  danger: 'border border-critical-line bg-critical-soft text-critical',
+  warning: 'border border-warning-line bg-warning-soft text-warning',
+  success: 'border border-success-line bg-success-soft text-success',
+  unknown: 'border border-unknown-line bg-unknown-soft text-unknown',
+  // Backward-compatible names for the legacy, currently unmounted mockups.
+  violet: 'border border-brand/10 bg-brand text-white',
+  mint: 'border border-success-line bg-success-soft text-success',
+  amber: 'border border-warning-line bg-warning-soft text-warning',
+};
+
 export function Badge({ children, tone = 'neutral', className = '' }) {
-  const tones = {
-    neutral: 'border border-[#D6C99A] bg-[#FFFDF4] text-[#695D70]',
-    violet: 'bg-[#290044] text-white',
-    mint: 'border border-[#A8C9B0] bg-[#EAF2EC] text-[#1E4D2B]',
-    danger: 'border border-[#CDA8C9] bg-[#F3E8F0] text-[#290044]',
-    amber: 'border border-[#E8C88A] bg-[#FDF3E3] text-[#7A4B00]',
-  };
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${tones[tone]} ${className}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${tones[tone] ?? tones.neutral} ${className}`}>{children}</span>;
 }
