@@ -39,6 +39,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .delay-100 { animation-delay: .12s; }
 .delay-200 { animation-delay: .24s; }
 .scan-line { height: 3px; width: 36%; border-radius: 999px; background: linear-gradient(90deg, transparent, var(--etics-primary), transparent); animation: scan 1.6s ease-in-out infinite; }
+.brand-wordmark { display: inline-flex; }
+.brand-wordmark-day, .brand-wordmark-ai { color: transparent; background-size: 220% 100%; background-position: 0% 50%; background-clip: text; -webkit-background-clip: text; animation: brand-flow 8s ease-in-out infinite alternate; }
+.brand-wordmark-day { background-image: linear-gradient(100deg, #EC5F0A, #F3B33E 50%, #EC5F0A); }
+.brand-wordmark-ai { background-image: linear-gradient(100deg, #330072, #8C0DCE 50%, #330072); animation-delay: -2s; }
+.brand-wordmark-day-inverted { background-image: linear-gradient(100deg, #F3B33E, #EC5F0A 50%, #F3B33E); }
+.brand-wordmark-ai-inverted { background-image: linear-gradient(100deg, #8C0DCE, #F3B33E 50%, #8C0DCE); }
+.contract-header-active { position: sticky; }
+.contract-header-track { position: absolute; inset: auto 0 -1px; height: 2px; overflow: hidden; background: #E7DEEC; pointer-events: none; }
+.contract-header-track::after { position: absolute; top: 0; left: -28%; width: 28%; height: 100%; content: ''; background: linear-gradient(90deg, transparent, rgba(140,13,206,.18) 18%, rgba(140,13,206,.72) 45%, rgba(236,95,10,.62) 68%, rgba(243,179,62,.28) 84%, transparent); box-shadow: 0 0 6px rgba(140,13,206,.24); animation: underline-sweep 3.8s linear infinite; }
+.notification-enter { animation: notification-enter .38s cubic-bezier(.2,.75,.25,1) both; }
+.notification-exit { animation: notification-exit .22s ease-in both; }
+@keyframes brand-flow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes underline-sweep { from { left: -24%; } to { left: 100%; } }
+@keyframes notification-enter { from { opacity: 0; transform: translateY(-9px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes notification-exit { to { opacity: 0; transform: translateY(-6px); } }
 @keyframes fade-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes loading-pulse { 0%, 80%, 100% { opacity: .28; transform: scale(.72); } 40% { opacity: 1; transform: scale(1); } }
 @keyframes scan { 0% { transform: translateX(-130%); opacity: .3; } 50% { opacity: 1; } 100% { transform: translateX(380%); opacity: .3; } }

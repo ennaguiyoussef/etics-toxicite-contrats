@@ -70,7 +70,7 @@ export default function App() {
   const transition = reduceMotion ? { duration: 0 } : { duration: .2, ease: 'easeOut' };
   return <AppShell screen={shellScreen} onNavigate={navigate} canOpenReport={Boolean(workflow.rapportId)} cpLabel={workflow.cp?.filename}>
     <AnimatePresence mode="wait"><motion.div key={viewKey} initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? undefined : { opacity: 0, y: -6 }} transition={transition}>
-      {workflow.error && <div className="mx-auto mb-5 max-w-6xl"><ErrorBanner message={workflow.error} onDismiss={() => setWorkflow(current => ({ ...current, error: '' }))}/></div>}
+      {workflow.error && <div className={`mx-auto mb-5 max-w-6xl ${workflow.step === 'depot' ? 'sticky top-[84px] z-20' : ''}`}><ErrorBanner message={workflow.error} onDismiss={() => setWorkflow(current => ({ ...current, error: '' }))}/></div>}
       {content}
     </motion.div></AnimatePresence>
   </AppShell>;

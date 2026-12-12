@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="sunrise" x1="7" y1="7" x2="25" y2="17" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EC5F0A"/>
+      <stop offset="1" stop-color="#F3B33E"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="9" fill="#330072"/>
+  <path d="M7.5 17a8.5 8.5 0 0 1 17 0" fill="none" stroke="url(#sunrise)" stroke-linecap="round" stroke-width="2.5"/>
+  <circle cx="16" cy="14" r="3.5" fill="url(#sunrise)"/>
+  <path d="M8 18.5h16" stroke="#8C0DCE" stroke-linecap="round" stroke-width="1.5"/>
+  <text x="16" y="27" fill="#fff" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing=".3" text-anchor="middle">AI</text>
+</svg>
