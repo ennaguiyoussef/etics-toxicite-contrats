@@ -1,17 +1,17 @@
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react';
 
 const variants = {
-  error: { Icon: AlertCircle, style: 'border-[#CDA8C9] bg-[#F3E8F0] text-[#290044]' },
-  warning: { Icon: AlertCircle, style: 'border-[#E8C88A] bg-[#FDF3E3] text-[#7A4B00]' },
-  success: { Icon: CheckCircle2, style: 'border-[#A8C9B0] bg-[#EAF2EC] text-[#1E4D2B]' },
-  info: { Icon: Info, style: 'border-[#D6C99A] bg-[#FFFDF4] text-[#695D70]' },
+  error: { Icon: AlertCircle, style: 'border-critical-line bg-critical-soft text-critical', label: 'Erreur' },
+  warning: { Icon: TriangleAlert, style: 'border-warning-line bg-warning-soft text-warning', label: 'À vérifier' },
+  success: { Icon: CheckCircle2, style: 'border-success-line bg-success-soft text-success', label: 'Terminé' },
+  info: { Icon: Info, style: 'border-line bg-white text-muted', label: 'Information' },
 };
 
 export function ErrorBanner({ message, onDismiss, variant = 'error', className = '' }) {
   if (!message) return null;
-  const { Icon, style } = variants[variant] ?? variants.error;
-  return <div role={variant === 'error' ? 'alert' : 'status'} className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ${style} ${className}`}>
-    <Icon size={18} className="mt-0.5 shrink-0"/><p className="flex-1 leading-5">{message}</p>
-    {onDismiss && <button onClick={onDismiss} aria-label="Fermer le message" className="opacity-60 transition hover:opacity-100"><X size={16}/></button>}
+  const { Icon, style, label } = variants[variant] ?? variants.error;
+  return <div role={variant === 'error' ? 'alert' : 'status'} className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-xs ${style} ${className}`}>
+    <Icon size={17} aria-hidden="true" className="mt-0.5 shrink-0"/><div className="min-w-0 flex-1"><span className="mr-1 font-bold">{label}.</span><span className="leading-5">{message}</span></div>
+    {onDismiss && <button type="button" onClick={onDismiss} aria-label="Fermer le message" className="shrink-0 rounded-md p-1 opacity-65 transition hover:bg-black/5 hover:opacity-100"><X size={15}/></button>}
   </div>;
 }
